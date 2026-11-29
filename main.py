@@ -6,13 +6,28 @@ Sebagian kode dibantu asisten AI (label [AI]); rinciannya ada di tabel atribusi 
 
 Jalankan:  python main.py            (cek tanpa jendela, semua interaksi menyala)
           python main.py F1 F3   (sama, tapi interaksi F1 dan F3 dimatikan)
+          python main.py W       (sama, dengan angin kencang)
 """
+import math
 import sys
 
 import numpy as np
 
 from mod_a_skyship import Skyship
 from mod_c_cloth import Banner
+
+
+# ---------- Angin global ----------
+# [DOSEN] -> [AI] wind_at() dari cloth_p16.py: denyut sin(1,3 t) dipertahankan, arahnya diputar ke barat (-X)
+#      supaya bendera berkibar ke barat dari tiang (brief §4.3). Tombol W mengganti 6 <-> 9 m/s.
+ANGIN_NORMAL = 6.0         # m/s
+ANGIN_KENCANG = 9.0        # m/s, saat W menyala
+
+
+def angin_global(t, kencang):
+    """Vektor angin (3,) dalam m/s pada waktu t; sama untuk seluruh dunia."""
+    s = ANGIN_KENCANG if kencang else ANGIN_NORMAL
+    return np.array([-s, 0.0, 1.5 + math.sin(1.3 * t)])
 
 
 # ---------- Interaksi antarmodul ----------
@@ -46,19 +61,20 @@ def langkah(kapal, bendera, kawanan, inter, angin, dt):
 # ---------- Cek tanpa jendela ----------
 # [AI] menjalankan simulasi beberapa detik tanpa menggambar, lalu mencetak angka dari get_metrics().
 #      Berguna untuk memeriksa bahwa semua modul tersambung sebelum jendelanya ada.
-def cek_tanpa_jendela(mati=(), detik=30.0, dt=1 / 60):
+def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
     """30 detik: kapal melewati bendera sekitar detik 15-20 (A->C). Tiap baris = nilai terbesar dalam 10 detik terakhir.
-    mati: tombol F yang dimatikan, misalnya ("F1",) -> angin kapal di bendera harus tetap 0."""
+    mati: tombol F yang dimatikan, misalnya ("F1",) -> angin kapal di bendera harus tetap 0.
+    kencang: True = angin kencang (tombol W)."""
     kapal, bendera = Skyship(), Banner()
     inter = interaksi_awal()
     for f in mati:
         inter[TOMBOL_F[f]] = False
     print("Interaksi:", ", ".join(f"{f} {nama} {'on' if inter[nama] else 'off'}" for f, nama in TOMBOL_F.items()))
-    angin = np.array([-6.0, 0.0, 1.5])
+    print("Angin:", "kencang" if kencang else "normal")
     print(f"{'t (s)':>6} {'kapal m/s':>10} {'regang maks':>12} {'angin kapal':>12} {'reset':>6}")
     v_maks = regang_maks = angin_maks = 0.0
     for i in range(1, round(detik / dt) + 1):
-        langkah(kapal, bendera, None, inter, angin, dt)
+        langkah(kapal, bendera, None, inter, angin_global(i * dt, kencang), dt)
         a, c = kapal.get_metrics(), bendera.get_metrics()
         v_maks = max(v_maks, a["ship_speed"])
         regang_maks = max(regang_maks, c["stretch_max"])
@@ -69,4 +85,5 @@ def cek_tanpa_jendela(mati=(), detik=30.0, dt=1 / 60):
 
 
 if __name__ == "__main__":
-    cek_tanpa_jendela([f.upper() for f in sys.argv[1:] if f.upper() in TOMBOL_F])
+    argumen = [a.upper() for a in sys.argv[1:]]
+    cek_tanpa_jendela([a for a in argumen if a in TOMBOL_F], "W" in argumen)
