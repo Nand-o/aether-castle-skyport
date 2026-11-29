@@ -30,6 +30,19 @@ def angin_global(t, kencang):
     return np.array([-s, 0.0, 1.5 + math.sin(1.3 * t)])
 
 
+# ---------- Satu dt untuk semua modul ----------
+# Satu frame yang lambat (jendela diseret, layar dikunci) bisa memberi dt 0,5 s; langkah sebesar itu
+# membuat bendera meledak. Batas 1/30 s artinya simulasi melambat sesaat, tapi tetap stabil (brief §6.2).
+DT_MAKS = 1 / 30           # s
+
+
+def potong_dt(dt_frame, paused=False):
+    """dt yang dipakai semua modul pada frame ini: 0 saat jeda, paling besar DT_MAKS."""
+    if paused:
+        return 0.0
+    return min(max(dt_frame, 0.0), DT_MAKS)
+
+
 # ---------- Interaksi antarmodul ----------
 # F1-F3 menyalakan atau mematikan satu interaksi (brief §6.2). Interaksi yang mati dikirim
 # sebagai None (atau 0 boid untuk D->A), jadi modul sendiri tidak perlu tahu soal tombol F.
@@ -63,6 +76,7 @@ def langkah(kapal, bendera, kawanan, inter, angin, dt):
 #      Berguna untuk memeriksa bahwa semua modul tersambung sebelum jendelanya ada.
 def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
     """30 detik: kapal melewati bendera sekitar detik 15-20 (A->C). Tiap baris = nilai terbesar dalam 10 detik terakhir.
+    Di detik 5 ada satu frame tersendat 0,5 s; potong_dt() memotongnya, jadi kolom reset harus tetap 0.
     mati: tombol F yang dimatikan, misalnya ("F1",) -> angin kapal di bendera harus tetap 0.
     kencang: True = angin kencang (tombol W)."""
     kapal, bendera = Skyship(), Banner()
@@ -72,15 +86,18 @@ def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
     print("Interaksi:", ", ".join(f"{f} {nama} {'on' if inter[nama] else 'off'}" for f, nama in TOMBOL_F.items()))
     print("Angin:", "kencang" if kencang else "normal")
     print(f"{'t (s)':>6} {'kapal m/s':>10} {'regang maks':>12} {'angin kapal':>12} {'reset':>6}")
-    v_maks = regang_maks = angin_maks = 0.0
+    t, v_maks, regang_maks, angin_maks = 0.0, 0.0, 0.0, 0.0
     for i in range(1, round(detik / dt) + 1):
-        langkah(kapal, bendera, None, inter, angin_global(i * dt, kencang), dt)
+        dt_frame = 0.5 if i == round(5.0 / dt) else dt     # frame tersendat, seperti jendela diseret
+        dt_sim = potong_dt(dt_frame)
+        t += dt_sim
+        langkah(kapal, bendera, None, inter, angin_global(t, kencang), dt_sim)
         a, c = kapal.get_metrics(), bendera.get_metrics()
         v_maks = max(v_maks, a["ship_speed"])
         regang_maks = max(regang_maks, c["stretch_max"])
         angin_maks = max(angin_maks, c["ship_wind_at_banner"])
         if i % round(10.0 / dt) == 0:            # satu baris tiap 10 detik simulasi
-            print(f"{i * dt:6.1f} {v_maks:10.2f} {100 * regang_maks:11.1f}% {angin_maks:12.2f} {c['resets']:6d}")
+            print(f"{t:6.1f} {v_maks:10.2f} {100 * regang_maks:11.1f}% {angin_maks:12.2f} {c['resets']:6d}")
             v_maks = regang_maks = angin_maks = 0.0
 
 
