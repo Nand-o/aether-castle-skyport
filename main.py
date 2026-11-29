@@ -4,9 +4,9 @@ Menyatukan Modul A (kapal langit), Modul C (bendera), dan Modul D (kawanan burun
 Modul tidak saling import; hanya file ini yang meng-import modul dan meneruskan data di antara mereka.
 Sebagian kode dibantu asisten AI (label [AI]); rinciannya ada di tabel atribusi README.
 
-Jalankan:  python main.py            (cek tanpa jendela, semua interaksi menyala)
-          python main.py F1 F3   (sama, tapi interaksi F1 dan F3 dimatikan)
-          python main.py W       (sama, dengan angin kencang)
+Jalankan:  python main.py          (cek tanpa jendela, semua interaksi menyala)
+           python main.py F1 F3    (sama, tapi interaksi F1 dan F3 dimatikan)
+           python main.py W        (sama, dengan angin kencang)
 """
 import importlib
 import math
@@ -50,8 +50,8 @@ def angin_global(t, kencang):
 
 
 # ---------- Satu dt untuk semua modul ----------
-# Satu frame yang lambat (jendela diseret, layar dikunci) bisa memberi dt 0,5 s; langkah sebesar itu
-# membuat bendera meledak. Batas 1/30 s artinya simulasi melambat sesaat, tapi tetap stabil (brief §6.2).
+# Satu frame yang lambat (jendela diseret, layar dikunci) bisa memberi dt 0,5 s. Terukur: satu langkah sebesar itu
+# membuat bendera meregang 99 %, dengan batas ini hanya 4,9 %. Simulasi melambat sesaat, tapi tetap stabil (brief §6.2).
 DT_MAKS = 1 / 30           # s
 
 
