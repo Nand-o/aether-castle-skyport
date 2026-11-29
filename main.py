@@ -4,41 +4,61 @@ Menyatukan Modul A (kapal langit), Modul C (bendera), dan Modul D (kawanan burun
 Modul tidak saling import; hanya file ini yang meng-import modul dan meneruskan data di antara mereka.
 Sebagian kode dibantu asisten AI (label [AI]); rinciannya ada di tabel atribusi README.
 
-Jalankan:  python main.py
+Jalankan:  python main.py            (cek tanpa jendela, semua interaksi menyala)
+          python main.py F1 F3   (sama, tapi interaksi F1 dan F3 dimatikan)
 """
+import sys
+
 import numpy as np
 
 from mod_a_skyship import Skyship
 from mod_c_cloth import Banner
 
 
+# ---------- Interaksi antarmodul ----------
+# F1-F3 menyalakan atau mematikan satu interaksi (brief §6.2). Interaksi yang mati dikirim
+# sebagai None (atau 0 boid untuk D->A), jadi modul sendiri tidak perlu tahu soal tombol F.
+TOMBOL_F = {"F1": "A->C", "F2": "A->D", "F3": "D->A"}
+
+
+def interaksi_awal():
+    """Semua interaksi menyala saat program mulai (dan setelah R)."""
+    return {nama: True for nama in TOMBOL_F.values()}
+
+
 # ---------- Satu langkah simulasi ----------
 # [AI] urutan update per frame (brief §6.2): D dibaca dulu untuk D->A, lalu A bergerak,
 #      lalu D dan C membaca posisi kapal yang BARU. Semua modul mendapat dt yang sama.
-def langkah(kapal, bendera, kawanan, angin, dt):
-    """Majukan semua modul satu frame. kawanan boleh None (Modul D belum ada)."""
+def langkah(kapal, bendera, kawanan, inter, angin, dt):
+    """Majukan semua modul satu frame. kawanan boleh None (Modul D belum ada).
+    inter: {"A->C", "A->D", "D->A"} -> True/False, diubah oleh F1-F3."""
     if dt <= 0.0:
         return
     ekspor = kapal.get_export_state()
-    n_boid = kawanan.hitung_di_depan(ekspor) if kawanan is not None else 0
+    n_boid = kawanan.hitung_di_depan(ekspor) if kawanan is not None and inter["D->A"] else 0
     kapal.update(dt, n_boid)
     ekspor = kapal.get_export_state()            # posisi setelah kapal bergerak
     if kawanan is not None:
-        kawanan.update(dt, ekspor)
-    bendera.update(dt, angin, ekspor)
+        kawanan.update(dt, ekspor if inter["A->D"] else None)
+    bendera.update(dt, angin, ekspor if inter["A->C"] else None)
 
 
 # ---------- Cek tanpa jendela ----------
 # [AI] menjalankan simulasi beberapa detik tanpa menggambar, lalu mencetak angka dari get_metrics().
 #      Berguna untuk memeriksa bahwa semua modul tersambung sebelum jendelanya ada.
-def cek_tanpa_jendela(detik=30.0, dt=1 / 60):
-    """30 detik: kapal melewati bendera sekitar detik 15-20 (A->C). Tiap baris = nilai terbesar dalam 10 detik terakhir."""
+def cek_tanpa_jendela(mati=(), detik=30.0, dt=1 / 60):
+    """30 detik: kapal melewati bendera sekitar detik 15-20 (A->C). Tiap baris = nilai terbesar dalam 10 detik terakhir.
+    mati: tombol F yang dimatikan, misalnya ("F1",) -> angin kapal di bendera harus tetap 0."""
     kapal, bendera = Skyship(), Banner()
+    inter = interaksi_awal()
+    for f in mati:
+        inter[TOMBOL_F[f]] = False
+    print("Interaksi:", ", ".join(f"{f} {nama} {'on' if inter[nama] else 'off'}" for f, nama in TOMBOL_F.items()))
     angin = np.array([-6.0, 0.0, 1.5])
     print(f"{'t (s)':>6} {'kapal m/s':>10} {'regang maks':>12} {'angin kapal':>12} {'reset':>6}")
     v_maks = regang_maks = angin_maks = 0.0
     for i in range(1, round(detik / dt) + 1):
-        langkah(kapal, bendera, None, angin, dt)
+        langkah(kapal, bendera, None, inter, angin, dt)
         a, c = kapal.get_metrics(), bendera.get_metrics()
         v_maks = max(v_maks, a["ship_speed"])
         regang_maks = max(regang_maks, c["stretch_max"])
@@ -49,4 +69,4 @@ def cek_tanpa_jendela(detik=30.0, dt=1 / 60):
 
 
 if __name__ == "__main__":
-    cek_tanpa_jendela()
+    cek_tanpa_jendela([f.upper() for f in sys.argv[1:] if f.upper() in TOMBOL_F])
