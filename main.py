@@ -8,6 +8,7 @@ Jalankan:  python main.py            (cek tanpa jendela, semua interaksi menyala
           python main.py F1 F3   (sama, tapi interaksi F1 dan F3 dimatikan)
           python main.py W       (sama, dengan angin kencang)
 """
+import importlib
 import math
 import sys
 
@@ -15,6 +16,24 @@ import numpy as np
 
 from mod_a_skyship import Skyship
 from mod_c_cloth import Banner
+
+
+# ---------- Modul opsional ----------
+# [AI] Modul D (mod_d_boids.py) dan world_scene.py boleh belum ada: program tetap jalan tanpa keduanya.
+#      Hanya "file belum ada" yang diabaikan; error di DALAM modul itu tetap muncul supaya bug tidak tersembunyi.
+def impor_opsional(nama):
+    """Modul bernama `nama`, atau None bila file-nya tidak ada."""
+    try:
+        return importlib.import_module(nama)
+    except ModuleNotFoundError as e:
+        if e.name != nama:                   # yang hilang adalah import lain di dalam modul itu
+            raise
+        return None
+
+
+mod_d = impor_opsional("mod_d_boids")
+Flock = mod_d.Flock if mod_d is not None else None
+world_scene = impor_opsional("world_scene")
 
 
 # ---------- Angin global ----------
@@ -80,6 +99,9 @@ def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
     mati: tombol F yang dimatikan, misalnya ("F1",) -> angin kapal di bendera harus tetap 0.
     kencang: True = angin kencang (tombol W)."""
     kapal, bendera = Skyship(), Banner()
+    kawanan = Flock() if Flock is not None else None
+    print("Modul D:", "ada" if kawanan is not None else "belum ada (F2 dan F3 tidak berpengaruh)")
+    print("world_scene:", "ada" if world_scene is not None else "belum ada")
     inter = interaksi_awal()
     for f in mati:
         inter[TOMBOL_F[f]] = False
@@ -91,7 +113,7 @@ def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
         dt_frame = 0.5 if i == round(5.0 / dt) else dt     # frame tersendat, seperti jendela diseret
         dt_sim = potong_dt(dt_frame)
         t += dt_sim
-        langkah(kapal, bendera, None, inter, angin_global(t, kencang), dt_sim)
+        langkah(kapal, bendera, kawanan, inter, angin_global(t, kencang), dt_sim)
         a, c = kapal.get_metrics(), bendera.get_metrics()
         v_maks = max(v_maks, a["ship_speed"])
         regang_maks = max(regang_maks, c["stretch_max"])
