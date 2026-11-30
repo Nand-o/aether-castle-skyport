@@ -171,6 +171,15 @@ def gambar_dunia(model):
         rl.draw_grid(16, 5.0)                         # 80 x 80 m, sedikit lebih lebar dari pulau (r 32 m)
 
 
+def gambar_modul(kapal, bendera, kawanan):
+    """Semua modul di dalam mode 3D. Rute kapal digambar tipis supaya arc-length (penanda berjarak sama) terlihat."""
+    kapal.render_rute()
+    kapal.render_3d()
+    if kawanan is not None:
+        kawanan.render_3d()
+    bendera.render_3d()
+
+
 def buat_modul():
     """Modul baru: saat program mulai dan saat R. Tiang bendera diambil dari world_scene bila ada."""
     if world_scene is not None:
@@ -219,6 +228,7 @@ def main():
             gambar_latar(model)
             rl.begin_mode_3d(kamera.cam)
             gambar_dunia(model)
+            gambar_modul(kapal, bendera, kawanan)
             rl.end_mode_3d()
             rl.draw_fps(LEBAR - 100, 16)
             rl.end_drawing()
