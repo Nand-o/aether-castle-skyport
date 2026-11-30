@@ -181,6 +181,9 @@ def buat_modul():
 
 
 # ---------- Program utama ----------
+KEY_F = {"F1": rl.KEY_F1, "F2": rl.KEY_F2, "F3": rl.KEY_F3}
+
+
 def main():
     rl.init_window(LEBAR, TINGGI, "Aether Castle Skyport")
     rl.set_target_fps(60)
@@ -189,6 +192,23 @@ def main():
     inter, kencang, paused, t = interaksi_awal(), False, False, 0.0
     try:
         while not rl.window_should_close():
+            # tombol global (brief §7.4). Tombol milik modul (T E [ ] / M B + - / 1 2 3) dibaca oleh
+            # handle_input() modul itu sendiri, jadi main.py tidak memprosesnya dua kali.
+            if rl.is_key_pressed(rl.KEY_P):
+                paused = not paused
+            if rl.is_key_pressed(rl.KEY_W):
+                kencang = not kencang
+            if rl.is_key_pressed(rl.KEY_R):                # ulang: modul baru, semua interaksi menyala lagi
+                kapal, bendera, kawanan = buat_modul()
+                inter, t = interaksi_awal(), 0.0
+            for f, nama in TOMBOL_F.items():
+                if rl.is_key_pressed(KEY_F[f]):
+                    inter[nama] = not inter[nama]
+            kapal.handle_input()
+            bendera.handle_input()
+            if kawanan is not None:
+                kawanan.handle_input()
+
             dt_frame = rl.get_frame_time()
             kamera.update(dt_frame)                    # kamera tetap bisa diputar saat jeda
             dt = potong_dt(dt_frame, paused)           # SATU dt untuk semua modul
