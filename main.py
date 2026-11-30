@@ -4,15 +4,16 @@ Menyatukan Modul A (kapal langit), Modul C (bendera), dan Modul D (kawanan burun
 Modul tidak saling import; hanya file ini yang meng-import modul dan meneruskan data di antara mereka.
 Sebagian kode dibantu asisten AI (label [AI]); rinciannya ada di tabel atribusi README.
 
-Jalankan:  python main.py          (cek tanpa jendela, semua interaksi menyala)
-           python main.py F1 F3    (sama, tapi interaksi F1 dan F3 dimatikan)
-           python main.py W        (sama, dengan angin kencang)
+Jalankan:  python main.py                program lengkap dalam jendela 1280 x 720
+           python main.py --cek          cek 30 detik tanpa jendela, semua interaksi menyala
+           python main.py --cek F1 W     sama, tapi F1 dimatikan dan angin kencang
 """
 import importlib
 import math
 import sys
 
 import numpy as np
+import pyray as rl
 
 from mod_a_skyship import Skyship
 from mod_c_cloth import Banner
@@ -123,6 +124,204 @@ def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
             v_maks = regang_maks = angin_maks = 0.0
 
 
+# ---------- Jendela: kamera dan dunia ----------
+LEBAR, TINGGI = 1280, 720
+LANGIT_CADANGAN = rl.Color(178, 214, 240, 255)     # sama dengan world_scene.LANGIT
+
+
+# [DOSEN] -> [AI] kamera orbit dosen (cam_ang + panah kiri/kanan), hanya dipakai bila world_scene.py tidak ada.
+#      Target, jarak, dan laju putar sama dengan world_scene.Kamera, jadi tampilannya tidak berubah.
+class KameraCadangan:
+    def __init__(self):
+        self.sudut = 0.6
+        self.cam = rl.Camera3D(rl.Vector3(0, 0, 0), rl.Vector3(0, 10, 0), rl.Vector3(0, 1, 0), 45.0,
+                               rl.CAMERA_PERSPECTIVE)
+        self.update(0.0)
+
+    def update(self, dt):
+        self.sudut += (rl.is_key_down(rl.KEY_RIGHT) - rl.is_key_down(rl.KEY_LEFT)) * 1.2 * dt
+        self.cam.position = rl.Vector3(100 * math.sin(self.sudut), 45.0, 100 * math.cos(self.sudut))
+
+
+def muat_dunia():
+    """(kamera, model GLB atau None). Dipanggil sekali setelah init_window()."""
+    if world_scene is None:
+        return KameraCadangan(), None
+    try:
+        model = world_scene.muat_model_dunia()
+    except (FileNotFoundError, RuntimeError) as e:     # GLB hilang/rusak: world_scene menggambar bentuk primitif
+        print("GLB tidak dimuat, dunia digambar dengan bentuk primitif:", e)
+        model = None
+    return world_scene.Kamera(), model
+
+
+def gambar_latar(model):
+    """Langit; dipanggil sebelum begin_mode_3d()."""
+    if world_scene is not None:
+        world_scene.gambar_langit(model)
+    else:
+        rl.clear_background(LANGIT_CADANGAN)
+
+
+def gambar_dunia(model):
+    """Pulau dan kastel; dipanggil di dalam mode 3D. Tanpa world_scene: grid sebagai lantai."""
+    if world_scene is not None:
+        world_scene.gambar_dunia(model)
+    else:
+        rl.draw_grid(16, 5.0)                         # 80 x 80 m, sedikit lebih lebar dari pulau (r 32 m)
+
+
+def gambar_modul(kapal, bendera, kawanan):
+    """Semua modul di dalam mode 3D. Rute kapal digambar tipis supaya arc-length (penanda berjarak sama) terlihat."""
+    kapal.render_rute()
+    kapal.render_3d()
+    if kawanan is not None:
+        kawanan.render_3d()
+    bendera.render_3d()
+
+
+def buat_modul():
+    """Modul baru: saat program mulai dan saat R. Tiang bendera diambil dari world_scene bila ada."""
+    if world_scene is not None:
+        bendera = Banner(TIANG=world_scene.get_landmarks()["tiang_bendera"])
+    else:
+        bendera = Banner()
+    return Skyship(), bendera, (Flock() if Flock is not None else None)
+
+
+# ---------- HUD ----------
+# [AI] isi HUD dari get_metrics() tiap modul (brief §5, §7.5): satu panel per modul, status F1-F3 di bawah.
+#      Teksnya dibuat terpisah dari kode gambar, supaya bisa dites tanpa jendela.
+def isi_hud(mA, mC, mD, t_lap):
+    """[(judul, [baris, ...]), ...] untuk tiga panel modul. mD = None bila Modul D belum ada."""
+    panel = [("Modul A - kapal langit", [
+        f"mode (T): {'arc-length' if mA['mode_arc'] else 't seragam'}   ease (E): {'on' if mA['ease'] else 'off'}",
+        f"kecepatan {mA['ship_speed']:.2f} m/s   simpangan {mA['speed_sigma']:.1f} %",
+        f"putaran ([ ]) {t_lap:.1f} s   boid di depan {mA['boids_ahead']}   skala {mA['speed_scale']:.2f}",
+        f"update {mA['step_ms']:.2f} ms"]),
+        ("Modul C - bendera", [
+        f"metode (M): {mC['mode']}   {mC['substeps']} substep x {mC['iters']} iterasi (+ -)",
+        f"regang rata-rata {100 * mC['stretch_mean']:.2f} %   maks {100 * mC['stretch_max']:.1f} %",
+        f"angin kapal {mC['ship_wind_at_banner']:.2f} m/s   ujung {mC['tip_speed']:.2f} m/s",
+        f"lentur (B): {'on' if mC['bending'] else 'off'}   reset {mC['resets']}   update {mC['step_ms']:.2f} ms"])]
+    if mD is None:
+        panel.append(("Modul D - kawanan", ["belum ada (F2 dan F3 tidak berpengaruh)"]))
+    else:
+        panel.append(("Modul D - kawanan", [
+            f"boid {mD['n_boids']}   polarisasi {mD['polarization']:.2f}",
+            f"jarak tetangga {mD['nn_dist']:.2f} m   ke kapal {mD['min_ship_dist']:.1f} m",
+            f"update {mD['step_ms']:.2f} ms"]))
+    return panel
+
+
+def teks_status(inter, kencang, paused):
+    """Baris bawah: F1-F3, angin, jeda."""
+    f = "   ".join(f"{k} {nama} {'on' if inter[nama] else 'off'}" for k, nama in TOMBOL_F.items())
+    angin = f"kencang {ANGIN_KENCANG:.0f} m/s" if kencang else f"normal {ANGIN_NORMAL:.0f} m/s"
+    return f"{f}   |   angin (W) {angin}" + ("   |   JEDA (P)" if paused else "")
+
+
+def gambar_hud(panel, status):
+    y = 10
+    for judul, baris in panel:
+        tinggi = 32 + 20 * len(baris)
+        rl.draw_rectangle(10, y, 410, tinggi, rl.fade(rl.RAYWHITE, 0.85))
+        rl.draw_text(judul, 20, y + 7, 18, rl.DARKGRAY)
+        for i, teks in enumerate(baris):
+            rl.draw_text(teks, 20, y + 30 + 20 * i, 16, rl.DARKGRAY)
+        y += tinggi + 8
+    rl.draw_rectangle(0, TINGGI - 32, LEBAR, 32, rl.fade(rl.RAYWHITE, 0.85))
+    rl.draw_text(status, 20, TINGGI - 24, 16, rl.DARKGRAY)
+    rl.draw_text("H = bantuan", LEBAR - 120, TINGGI - 24, 16, rl.GRAY)
+    rl.draw_fps(LEBAR - 100, 16)
+
+
+# ---------- Layar bantuan (H) ----------
+# Peta tombol brief §7.4: (tombol, arti, pemilik). Tombol modul dibaca oleh handle_input() modul itu.
+BANTUAN = [("H", "bantuan ini on/off", "global"), ("P", "jeda", "global"),
+           ("R", "ulang semua modul", "global"), ("<-  ->", "putar kamera", "global"),
+           ("W", "angin kencang on/off", "global"),
+           ("F1", "A->C: angin kapal menggerakkan bendera", "global"),
+           ("F2", "A->D: kawanan menghindari kapal", "global"),
+           ("F3", "D->A: boid di depan memperlambat kapal", "global"),
+           ("T", "arc-length <-> t seragam", "Modul A"), ("E", "ease ke dermaga on/off", "Modul A"),
+           ("[  ]", "putaran lebih lambat / cepat", "Modul A"),
+           ("M", "Verlet <-> pegas", "Modul C"), ("B", "pegas lentur on/off", "Modul C"),
+           ("+  -", "iterasi Verlet", "Modul C"),
+           ("1  2  3", "kohesi / separasi / alignment on/off", "Modul D")]
+
+
+def gambar_bantuan():
+    """Kotak gelap di tengah layar, tiga kolom (huruf raylib tidak sama lebar, jadi kolom diberi x tetap)."""
+    w, h = 640, 56 + 26 * len(BANTUAN)
+    x, y = (LEBAR - w) // 2, (TINGGI - h) // 2
+    rl.draw_rectangle(x, y, w, h, rl.fade(rl.BLACK, 0.8))
+    rl.draw_text("Tombol", x + 24, y + 16, 20, rl.RAYWHITE)
+    for i, (tombol, arti, pemilik) in enumerate(BANTUAN):
+        yy = y + 46 + 26 * i
+        rl.draw_text(tombol, x + 24, yy, 18, rl.GOLD)
+        rl.draw_text(arti, x + 120, yy, 18, rl.RAYWHITE)
+        rl.draw_text(pemilik, x + 530, yy, 18, rl.GRAY)
+
+
+# ---------- Program utama ----------
+KEY_F = {"F1": rl.KEY_F1, "F2": rl.KEY_F2, "F3": rl.KEY_F3}
+
+
+def main():
+    rl.init_window(LEBAR, TINGGI, "Aether Castle Skyport")
+    rl.set_target_fps(60)
+    kamera, model = muat_dunia()
+    kapal, bendera, kawanan = buat_modul()
+    inter, kencang, paused, bantuan, t = interaksi_awal(), False, False, False, 0.0
+    try:
+        while not rl.window_should_close():
+            # tombol global (brief §7.4). Tombol milik modul (T E [ ] / M B + - / 1 2 3) dibaca oleh
+            # handle_input() modul itu sendiri, jadi main.py tidak memprosesnya dua kali.
+            if rl.is_key_pressed(rl.KEY_H):
+                bantuan = not bantuan
+            if rl.is_key_pressed(rl.KEY_P):
+                paused = not paused
+            if rl.is_key_pressed(rl.KEY_W):
+                kencang = not kencang
+            if rl.is_key_pressed(rl.KEY_R):                # ulang: modul baru, semua interaksi menyala lagi
+                kapal, bendera, kawanan = buat_modul()
+                inter, t = interaksi_awal(), 0.0
+            for f, nama in TOMBOL_F.items():
+                if rl.is_key_pressed(KEY_F[f]):
+                    inter[nama] = not inter[nama]
+            kapal.handle_input()
+            bendera.handle_input()
+            if kawanan is not None:
+                kawanan.handle_input()
+
+            dt_frame = rl.get_frame_time()
+            kamera.update(dt_frame)                    # kamera tetap bisa diputar saat jeda
+            dt = potong_dt(dt_frame, paused)           # SATU dt untuk semua modul
+            t += dt
+            langkah(kapal, bendera, kawanan, inter, angin_global(t, kencang), dt)
+
+            rl.begin_drawing()
+            gambar_latar(model)
+            rl.begin_mode_3d(kamera.cam)
+            gambar_dunia(model)
+            gambar_modul(kapal, bendera, kawanan)
+            rl.end_mode_3d()
+            mD = kawanan.get_metrics() if kawanan is not None else None
+            gambar_hud(isi_hud(kapal.get_metrics(), bendera.get_metrics(), mD, kapal.t_lap),
+                       teks_status(inter, kencang, paused))
+            if bantuan:
+                gambar_bantuan()
+            rl.end_drawing()
+    finally:
+        if model is not None:
+            rl.unload_model(model)
+        rl.close_window()
+
+
 if __name__ == "__main__":
     argumen = [a.upper() for a in sys.argv[1:]]
-    cek_tanpa_jendela([a for a in argumen if a in TOMBOL_F], "W" in argumen)
+    if "--CEK" in argumen:
+        cek_tanpa_jendela([a for a in argumen if a in TOMBOL_F], "W" in argumen)
+    else:
+        main()
