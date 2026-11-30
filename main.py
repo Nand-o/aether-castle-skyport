@@ -236,6 +236,34 @@ def gambar_hud(panel, status):
     rl.draw_fps(LEBAR - 100, 16)
 
 
+# ---------- Layar bantuan (H) ----------
+# Peta tombol brief §7.4: (tombol, arti, pemilik). Tombol modul dibaca oleh handle_input() modul itu.
+BANTUAN = [("H", "bantuan ini on/off", "global"), ("P", "jeda", "global"),
+           ("R", "ulang semua modul", "global"), ("<-  ->", "putar kamera", "global"),
+           ("W", "angin kencang on/off", "global"),
+           ("F1", "A->C: angin kapal menggerakkan bendera", "global"),
+           ("F2", "A->D: kawanan menghindari kapal", "global"),
+           ("F3", "D->A: boid di depan memperlambat kapal", "global"),
+           ("T", "arc-length <-> t seragam", "Modul A"), ("E", "ease ke dermaga on/off", "Modul A"),
+           ("[  ]", "putaran lebih lambat / cepat", "Modul A"),
+           ("M", "Verlet <-> pegas", "Modul C"), ("B", "pegas lentur on/off", "Modul C"),
+           ("+  -", "iterasi Verlet", "Modul C"),
+           ("1  2  3", "kohesi / separasi / alignment on/off", "Modul D")]
+
+
+def gambar_bantuan():
+    """Kotak gelap di tengah layar, tiga kolom (huruf raylib tidak sama lebar, jadi kolom diberi x tetap)."""
+    w, h = 640, 56 + 26 * len(BANTUAN)
+    x, y = (LEBAR - w) // 2, (TINGGI - h) // 2
+    rl.draw_rectangle(x, y, w, h, rl.fade(rl.BLACK, 0.8))
+    rl.draw_text("Tombol", x + 24, y + 16, 20, rl.RAYWHITE)
+    for i, (tombol, arti, pemilik) in enumerate(BANTUAN):
+        yy = y + 46 + 26 * i
+        rl.draw_text(tombol, x + 24, yy, 18, rl.GOLD)
+        rl.draw_text(arti, x + 120, yy, 18, rl.RAYWHITE)
+        rl.draw_text(pemilik, x + 530, yy, 18, rl.GRAY)
+
+
 # ---------- Program utama ----------
 KEY_F = {"F1": rl.KEY_F1, "F2": rl.KEY_F2, "F3": rl.KEY_F3}
 
@@ -245,11 +273,13 @@ def main():
     rl.set_target_fps(60)
     kamera, model = muat_dunia()
     kapal, bendera, kawanan = buat_modul()
-    inter, kencang, paused, t = interaksi_awal(), False, False, 0.0
+    inter, kencang, paused, bantuan, t = interaksi_awal(), False, False, False, 0.0
     try:
         while not rl.window_should_close():
             # tombol global (brief §7.4). Tombol milik modul (T E [ ] / M B + - / 1 2 3) dibaca oleh
             # handle_input() modul itu sendiri, jadi main.py tidak memprosesnya dua kali.
+            if rl.is_key_pressed(rl.KEY_H):
+                bantuan = not bantuan
             if rl.is_key_pressed(rl.KEY_P):
                 paused = not paused
             if rl.is_key_pressed(rl.KEY_W):
@@ -280,6 +310,8 @@ def main():
             mD = kawanan.get_metrics() if kawanan is not None else None
             gambar_hud(isi_hud(kapal.get_metrics(), bendera.get_metrics(), mD, kapal.t_lap),
                        teks_status(inter, kencang, paused))
+            if bantuan:
+                gambar_bantuan()
             rl.end_drawing()
     finally:
         if model is not None:
