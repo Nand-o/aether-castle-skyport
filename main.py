@@ -4,15 +4,16 @@ Menyatukan Modul A (kapal langit), Modul C (bendera), dan Modul D (kawanan burun
 Modul tidak saling import; hanya file ini yang meng-import modul dan meneruskan data di antara mereka.
 Sebagian kode dibantu asisten AI (label [AI]); rinciannya ada di tabel atribusi README.
 
-Jalankan:  python main.py          (cek tanpa jendela, semua interaksi menyala)
-           python main.py F1 F3    (sama, tapi interaksi F1 dan F3 dimatikan)
-           python main.py W        (sama, dengan angin kencang)
+Jalankan:  python main.py                program lengkap dalam jendela 1280 x 720
+           python main.py --cek          cek 30 detik tanpa jendela, semua interaksi menyala
+           python main.py --cek F1 W     sama, tapi F1 dimatikan dan angin kencang
 """
 import importlib
 import math
 import sys
 
 import numpy as np
+import pyray as rl
 
 from mod_a_skyship import Skyship
 from mod_c_cloth import Banner
@@ -123,6 +124,93 @@ def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
             v_maks = regang_maks = angin_maks = 0.0
 
 
+# ---------- Jendela: kamera dan dunia ----------
+LEBAR, TINGGI = 1280, 720
+LANGIT_CADANGAN = rl.Color(178, 214, 240, 255)     # sama dengan world_scene.LANGIT
+
+
+# [DOSEN] -> [AI] kamera orbit dosen (cam_ang + panah kiri/kanan), hanya dipakai bila world_scene.py tidak ada.
+#      Target, jarak, dan laju putar sama dengan world_scene.Kamera, jadi tampilannya tidak berubah.
+class KameraCadangan:
+    def __init__(self):
+        self.sudut = 0.6
+        self.cam = rl.Camera3D(rl.Vector3(0, 0, 0), rl.Vector3(0, 10, 0), rl.Vector3(0, 1, 0), 45.0,
+                               rl.CAMERA_PERSPECTIVE)
+        self.update(0.0)
+
+    def update(self, dt):
+        self.sudut += (rl.is_key_down(rl.KEY_RIGHT) - rl.is_key_down(rl.KEY_LEFT)) * 1.2 * dt
+        self.cam.position = rl.Vector3(100 * math.sin(self.sudut), 45.0, 100 * math.cos(self.sudut))
+
+
+def muat_dunia():
+    """(kamera, model GLB atau None). Dipanggil sekali setelah init_window()."""
+    if world_scene is None:
+        return KameraCadangan(), None
+    try:
+        model = world_scene.muat_model_dunia()
+    except (FileNotFoundError, RuntimeError) as e:     # GLB hilang/rusak: world_scene menggambar bentuk primitif
+        print("GLB tidak dimuat, dunia digambar dengan bentuk primitif:", e)
+        model = None
+    return world_scene.Kamera(), model
+
+
+def gambar_latar(model):
+    """Langit; dipanggil sebelum begin_mode_3d()."""
+    if world_scene is not None:
+        world_scene.gambar_langit(model)
+    else:
+        rl.clear_background(LANGIT_CADANGAN)
+
+
+def gambar_dunia(model):
+    """Pulau dan kastel; dipanggil di dalam mode 3D. Tanpa world_scene: grid sebagai lantai."""
+    if world_scene is not None:
+        world_scene.gambar_dunia(model)
+    else:
+        rl.draw_grid(16, 5.0)                         # 80 x 80 m, sedikit lebih lebar dari pulau (r 32 m)
+
+
+def buat_modul():
+    """Modul baru: saat program mulai dan saat R. Tiang bendera diambil dari world_scene bila ada."""
+    if world_scene is not None:
+        bendera = Banner(TIANG=world_scene.get_landmarks()["tiang_bendera"])
+    else:
+        bendera = Banner()
+    return Skyship(), bendera, (Flock() if Flock is not None else None)
+
+
+# ---------- Program utama ----------
+def main():
+    rl.init_window(LEBAR, TINGGI, "Aether Castle Skyport")
+    rl.set_target_fps(60)
+    kamera, model = muat_dunia()
+    kapal, bendera, kawanan = buat_modul()
+    inter, kencang, paused, t = interaksi_awal(), False, False, 0.0
+    try:
+        while not rl.window_should_close():
+            dt_frame = rl.get_frame_time()
+            kamera.update(dt_frame)                    # kamera tetap bisa diputar saat jeda
+            dt = potong_dt(dt_frame, paused)           # SATU dt untuk semua modul
+            t += dt
+            langkah(kapal, bendera, kawanan, inter, angin_global(t, kencang), dt)
+
+            rl.begin_drawing()
+            gambar_latar(model)
+            rl.begin_mode_3d(kamera.cam)
+            gambar_dunia(model)
+            rl.end_mode_3d()
+            rl.draw_fps(LEBAR - 100, 16)
+            rl.end_drawing()
+    finally:
+        if model is not None:
+            rl.unload_model(model)
+        rl.close_window()
+
+
 if __name__ == "__main__":
     argumen = [a.upper() for a in sys.argv[1:]]
-    cek_tanpa_jendela([a for a in argumen if a in TOMBOL_F], "W" in argumen)
+    if "--CEK" in argumen:
+        cek_tanpa_jendela([a for a in argumen if a in TOMBOL_F], "W" in argumen)
+    else:
+        main()
