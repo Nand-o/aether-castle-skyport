@@ -189,6 +189,53 @@ def buat_modul():
     return Skyship(), bendera, (Flock() if Flock is not None else None)
 
 
+# ---------- HUD ----------
+# [AI] isi HUD dari get_metrics() tiap modul (brief §5, §7.5): satu panel per modul, status F1-F3 di bawah.
+#      Teksnya dibuat terpisah dari kode gambar, supaya bisa dites tanpa jendela.
+def isi_hud(mA, mC, mD, t_lap):
+    """[(judul, [baris, ...]), ...] untuk tiga panel modul. mD = None bila Modul D belum ada."""
+    panel = [("Modul A - kapal langit", [
+        f"mode (T): {'arc-length' if mA['mode_arc'] else 't seragam'}   ease (E): {'on' if mA['ease'] else 'off'}",
+        f"kecepatan {mA['ship_speed']:.2f} m/s   simpangan {mA['speed_sigma']:.1f} %",
+        f"putaran ([ ]) {t_lap:.1f} s   boid di depan {mA['boids_ahead']}   skala {mA['speed_scale']:.2f}",
+        f"update {mA['step_ms']:.2f} ms"]),
+        ("Modul C - bendera", [
+        f"metode (M): {mC['mode']}   {mC['substeps']} substep x {mC['iters']} iterasi (+ -)",
+        f"regang rata-rata {100 * mC['stretch_mean']:.2f} %   maks {100 * mC['stretch_max']:.1f} %",
+        f"angin kapal {mC['ship_wind_at_banner']:.2f} m/s   ujung {mC['tip_speed']:.2f} m/s",
+        f"lentur (B): {'on' if mC['bending'] else 'off'}   reset {mC['resets']}   update {mC['step_ms']:.2f} ms"])]
+    if mD is None:
+        panel.append(("Modul D - kawanan", ["belum ada (F2 dan F3 tidak berpengaruh)"]))
+    else:
+        panel.append(("Modul D - kawanan", [
+            f"boid {mD['n_boids']}   polarisasi {mD['polarization']:.2f}",
+            f"jarak tetangga {mD['nn_dist']:.2f} m   ke kapal {mD['min_ship_dist']:.1f} m",
+            f"update {mD['step_ms']:.2f} ms"]))
+    return panel
+
+
+def teks_status(inter, kencang, paused):
+    """Baris bawah: F1-F3, angin, jeda."""
+    f = "   ".join(f"{k} {nama} {'on' if inter[nama] else 'off'}" for k, nama in TOMBOL_F.items())
+    angin = f"kencang {ANGIN_KENCANG:.0f} m/s" if kencang else f"normal {ANGIN_NORMAL:.0f} m/s"
+    return f"{f}   |   angin (W) {angin}" + ("   |   JEDA (P)" if paused else "")
+
+
+def gambar_hud(panel, status):
+    y = 10
+    for judul, baris in panel:
+        tinggi = 32 + 20 * len(baris)
+        rl.draw_rectangle(10, y, 410, tinggi, rl.fade(rl.RAYWHITE, 0.85))
+        rl.draw_text(judul, 20, y + 7, 18, rl.DARKGRAY)
+        for i, teks in enumerate(baris):
+            rl.draw_text(teks, 20, y + 30 + 20 * i, 16, rl.DARKGRAY)
+        y += tinggi + 8
+    rl.draw_rectangle(0, TINGGI - 32, LEBAR, 32, rl.fade(rl.RAYWHITE, 0.85))
+    rl.draw_text(status, 20, TINGGI - 24, 16, rl.DARKGRAY)
+    rl.draw_text("H = bantuan", LEBAR - 120, TINGGI - 24, 16, rl.GRAY)
+    rl.draw_fps(LEBAR - 100, 16)
+
+
 # ---------- Program utama ----------
 KEY_F = {"F1": rl.KEY_F1, "F2": rl.KEY_F2, "F3": rl.KEY_F3}
 
@@ -230,7 +277,9 @@ def main():
             gambar_dunia(model)
             gambar_modul(kapal, bendera, kawanan)
             rl.end_mode_3d()
-            rl.draw_fps(LEBAR - 100, 16)
+            mD = kawanan.get_metrics() if kawanan is not None else None
+            gambar_hud(isi_hud(kapal.get_metrics(), bendera.get_metrics(), mD, kapal.t_lap),
+                       teks_status(inter, kencang, paused))
             rl.end_drawing()
     finally:
         if model is not None:
