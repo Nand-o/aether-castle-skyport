@@ -86,19 +86,33 @@ py -3.13 -m venv .venv
 pip install -r requirements.txt
 ```
 
-Viewer world dan harness kain bisa dijalankan secara mandiri.
+Jalankan program lengkap. Semua modul berbagi satu `dt` dalam jendela 1280 × 720.
 
 ```bash
-python world_scene.py                 # world statis C14
-python world_scene.py --primitives    # pembanding W3
-python mod_c_cloth.py                 # bendera kastil + kapal tiruan
+python main.py                        # program lengkap: world, kapal, bendera, dan kawanan bila sudah ada
 ```
 
-Program lengkap (`python main.py`) menyusul setelah integrasi.
+`main.py` tetap jalan walaupun `mod_d_boids.py` atau `world_scene.py` belum ada. Panel Modul D di HUD akan menulis "belum ada", dan lantai diganti grid. Tekan `L` untuk mulai atau berhenti merekam metrik ke `logs/run_<tanggal>_<jam>.csv`, sekitar 10 baris per detik.
+
+Untuk memeriksa sambungan antarmodul tanpa membuka jendela, jalankan cek 30 detik. Cek ini mencetak kecepatan kapal, regangan bendera, dan angin kapal di bendera setiap 10 detik.
+
+```bash
+python main.py --cek                  # semua interaksi menyala
+python main.py --cek F1 W             # F1 (A→C) dimatikan dan angin kencang; angin kapal di bendera harus 0
+```
+
+Setiap modul dan viewer world juga bisa dijalankan secara mandiri.
+
+```bash
+python mod_a_skyship.py               # kapal langit; tahan N untuk kawanan tiruan (uji D→A)
+python mod_c_cloth.py                 # bendera kastil + kapal tiruan
+python world_scene.py                 # world statis C14
+python world_scene.py --primitives    # pembanding W3
+```
 
 ## Kontrol
 
-Pada viewer world, panah kiri dan kanan memutar kamera. Pada harness kain, tekan `H` untuk melihat kontrol dan `F1` untuk menguji pengaruh kapal tiruan. Tabel berikut adalah peta kontrol aplikasi gabungan.
+Tabel berikut adalah peta kontrol `main.py`. Tekan `H` di dalam program untuk melihat daftar yang sama. Tombol global dibaca oleh `main.py`, sedangkan tombol modul dibaca oleh `handle_input()` milik modul itu sendiri. Pada harness mandiri, tombol modul tetap sama.
 
 | Tombol | Fungsi | Lingkup |
 | :--- | :--- | :--- |
@@ -132,13 +146,14 @@ A↔D adalah pasangan dua arah dan A→C adalah interaksi ketiga. `main.py` akan
 
 ```text
 aether-castle-skyport/
-├── main.py              # game loop bersama (menyusul)
+├── main.py              # game loop bersama: satu dt, angin global, tombol, HUD, CSV (L), F1-F3
 ├── world_scene.py       # viewer lingkungan statis dan kamera orbit
 ├── assets/              # GLB lingkungan dan README aset
 ├── mod_a_skyship.py     # Modul A: kapal langit
 ├── mod_c_cloth.py       # Modul C: bendera kastil
 ├── mod_d_boids.py       # Modul D: kawanan wyvern (menyusul)
 ├── reference/dosen/     # kode praktikum dosen, tidak diubah
+├── logs/                # hasil rekam CSV dari tombol L (tidak masuk git)
 └── requirements.txt     # dependensi program
 ```
 
