@@ -8,9 +8,12 @@ Jalankan:  python main.py                program lengkap dalam jendela 1280 x 72
            python main.py --cek          cek 30 detik tanpa jendela, semua interaksi menyala
            python main.py --cek F1 W     sama, tapi F1 dimatikan dan angin kencang
 """
+import csv
 import importlib
 import math
+import os
 import sys
+import time
 
 import numpy as np
 import pyray as rl
@@ -124,6 +127,55 @@ def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
             v_maks = regang_maks = angin_maks = 0.0
 
 
+# ---------- Rekam CSV (L) ----------
+# [AI] pola rekam CSV dari prototipe AI, kolomnya mengikuti brief §7.5. Satu baris tiap 0,1 s waktu simulasi
+#      (±10 baris per detik), jadi saat jeda tidak ada baris baru. File di logs/ (diabaikan git).
+KOLOM_CSV = ["t", "fps", "ship_speed", "speed_scale", "stretch_mean", "stretch_max", "ship_wind_at_banner"]
+JEDA_CSV = 0.1             # s
+
+
+def angka_csv(x):
+    """Angka ringkas untuk CSV: 6 digit bermakna (regangan berupa pecahan kecil, misalnya 0.00412)."""
+    return f"{x:.6g}"
+
+
+class PencatatCSV:
+    def __init__(self, folder="logs"):
+        self.folder = folder
+        self.file = None
+        self.penulis = None
+        self.t_terakhir = None
+
+    @property
+    def aktif(self):
+        return self.file is not None
+
+    def mulai(self):
+        """Buka logs/run_<waktu>.csv, tulis baris judul, kembalikan path-nya."""
+        os.makedirs(self.folder, exist_ok=True)
+        path = os.path.join(self.folder, time.strftime("run_%Y%m%d_%H%M%S.csv"))
+        self.file = open(path, "w", newline="")
+        self.penulis = csv.writer(self.file)
+        self.penulis.writerow(KOLOM_CSV)
+        self.t_terakhir = None
+        return path
+
+    def berhenti(self):
+        if self.file is not None:
+            self.file.close()
+            self.file = self.penulis = None
+
+    def catat(self, t, fps, mA, mC, mD):
+        """Satu baris bila sudah 0,1 s sejak baris terakhir. t mundur (tombol R) tetap dicatat."""
+        if not self.aktif:
+            return
+        if self.t_terakhir is not None and 0.0 <= t - self.t_terakhir < JEDA_CSV - 1e-9:
+            return
+        self.t_terakhir = t
+        nilai = {**mA, **mC, "t": t, "fps": fps}       # t terakhir: mA juga punya "t" (parameter kurva)
+        self.penulis.writerow([angka_csv(nilai[k]) for k in KOLOM_CSV])
+
+
 # ---------- Jendela: kamera dan dunia ----------
 LEBAR, TINGGI = 1280, 720
 LANGIT_CADANGAN = rl.Color(178, 214, 240, 255)     # sama dengan world_scene.LANGIT
@@ -214,11 +266,12 @@ def isi_hud(mA, mC, mD, t_lap):
     return panel
 
 
-def teks_status(inter, kencang, paused):
-    """Baris bawah: F1-F3, angin, jeda."""
+def teks_status(inter, kencang, paused, rekam=False):
+    """Baris bawah: F1-F3, angin, jeda, rekam CSV."""
     f = "   ".join(f"{k} {nama} {'on' if inter[nama] else 'off'}" for k, nama in TOMBOL_F.items())
     angin = f"kencang {ANGIN_KENCANG:.0f} m/s" if kencang else f"normal {ANGIN_NORMAL:.0f} m/s"
-    return f"{f}   |   angin (W) {angin}" + ("   |   JEDA (P)" if paused else "")
+    return (f"{f}   |   angin (W) {angin}" + ("   |   JEDA (P)" if paused else "")
+            + ("   |   REKAM CSV (L)" if rekam else ""))
 
 
 def gambar_hud(panel, status):
@@ -240,7 +293,7 @@ def gambar_hud(panel, status):
 # Peta tombol brief §7.4: (tombol, arti, pemilik). Tombol modul dibaca oleh handle_input() modul itu.
 BANTUAN = [("H", "bantuan ini on/off", "global"), ("P", "jeda", "global"),
            ("R", "ulang semua modul", "global"), ("<-  ->", "putar kamera", "global"),
-           ("W", "angin kencang on/off", "global"),
+           ("W", "angin kencang on/off", "global"), ("L", "rekam CSV ke logs/ on/off", "global"),
            ("F1", "A->C: angin kapal menggerakkan bendera", "global"),
            ("F2", "A->D: kawanan menghindari kapal", "global"),
            ("F3", "D->A: boid di depan memperlambat kapal", "global"),
@@ -274,6 +327,7 @@ def main():
     kamera, model = muat_dunia()
     kapal, bendera, kawanan = buat_modul()
     inter, kencang, paused, bantuan, t = interaksi_awal(), False, False, False, 0.0
+    pencatat = PencatatCSV()
     try:
         while not rl.window_should_close():
             # tombol global (brief §7.4). Tombol milik modul (T E [ ] / M B + - / 1 2 3) dibaca oleh
@@ -284,6 +338,11 @@ def main():
                 paused = not paused
             if rl.is_key_pressed(rl.KEY_W):
                 kencang = not kencang
+            if rl.is_key_pressed(rl.KEY_L):
+                if pencatat.aktif:
+                    pencatat.berhenti()
+                else:
+                    print("Rekam CSV:", pencatat.mulai())
             if rl.is_key_pressed(rl.KEY_R):                # ulang: modul baru, semua interaksi menyala lagi
                 kapal, bendera, kawanan = buat_modul()
                 inter, t = interaksi_awal(), 0.0
@@ -307,13 +366,15 @@ def main():
             gambar_dunia(model)
             gambar_modul(kapal, bendera, kawanan)
             rl.end_mode_3d()
+            mA, mC = kapal.get_metrics(), bendera.get_metrics()
             mD = kawanan.get_metrics() if kawanan is not None else None
-            gambar_hud(isi_hud(kapal.get_metrics(), bendera.get_metrics(), mD, kapal.t_lap),
-                       teks_status(inter, kencang, paused))
+            pencatat.catat(t, rl.get_fps(), mA, mC, mD)
+            gambar_hud(isi_hud(mA, mC, mD, kapal.t_lap), teks_status(inter, kencang, paused, pencatat.aktif))
             if bantuan:
                 gambar_bantuan()
             rl.end_drawing()
     finally:
+        pencatat.berhenti()
         if model is not None:
             rl.unload_model(model)
         rl.close_window()
