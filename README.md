@@ -31,7 +31,7 @@ Diorama ini dirancang untuk menghubungkan tiga modul simulasi dalam satu adegan.
 - **Bendera raksasa** di menara utara berkibar karena angin, dan berkibar lebih kencang saat kapal lewat.
 - **Kawanan wyvern** terbang di atas kastil, menghindari menara, dan berpencar saat kapal menembus mereka. Kapal pun melambat kalau banyak wyvern di depannya.
 
-Integrasi akan memakai satu `dt` dari game loop. Target aplikasi gabungan adalah **60 FPS pada 1280 × 720**, yang masih perlu diukur pada laptop demo.
+`main.py` menjalankan semua modul dengan satu `dt` dari game loop. Target aplikasi gabungan adalah **60 FPS pada 1280 × 720**, yang masih perlu diukur pada laptop demo.
 
 ## Fitur
 
@@ -49,9 +49,9 @@ Setiap modul dirancang memiliki kontrol dan metrik di layar, seperti regangan ka
 - [x] Modul A mempunyai inti gerak kapal, rute tertutup 3D, arc-length, ease, keluaran keadaan kapal, dan respons terhadap masukan jumlah boid di depan.
 - [x] Modul C mempunyai harness mandiri dengan kapal tiruan, kontrol, dan HUD. `F1` menyalakan atau mematikan pengaruh kapal tiruan pada kain.
 - [x] Viewer `world_scene.py` memuat lingkungan statis C14, dengan kamera orbit dan mode pembanding primitif W3.
-- [ ] Harness mandiri Modul A dengan visualisasi, kontrol, dan HUD.
-- [ ] Modul D dan harness mandiri kawanan wyvern 3D.
-- [ ] `main.py` untuk satu game loop, HUD gabungan, bantuan `H`, rekam CSV, dan interaksi langsung A↔D serta A→C.
+- [x] Harness mandiri Modul A dengan visualisasi, kontrol, HUD, dan kawanan tiruan `N` untuk menguji D→A.
+- [x] `main.py` untuk satu game loop dengan satu `dt`, angin global, HUD gabungan, bantuan `H`, rekam CSV `L`, dan sakelar `F1`–`F3`. A→C sudah tersambung, sedangkan A↔D menunggu Modul D.
+- [ ] Modul D dan harness mandiri kawanan wyvern 3D, lalu uji kontrak D di `main.py`.
 - [ ] Pengujian clearance dan pengukuran aplikasi gabungan di laptop demo, lalu laporan, video, dan slide.
 - [ ] Bendera kecil di dermaga sebagai tambahan Tier 2.
 
