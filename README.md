@@ -210,9 +210,18 @@ Kode praktikum yang sudah diadopsi disimpan utuh di [`reference/dosen/`](referen
 | `[KAMI]` | Ditulis kelompok |
 | `[AI]` | Bagian yang dibuat atau direvisi dengan bantuan asisten AI |
 
+"Adaptasi" berarti anggota menulis ulang atau mengetik ulang kode setelah memahaminya, bukan menulisnya dari nol.
+
 | Bagian | Sumber | Pengembangan |
 | :--- | :--- | :--- |
-| `mod_a_skyship.py` | `catmull_rom_p7.py`, bantuan AI pada blok berlabel | Jalur tertutup 3D, rute 11 titik, arah dari tangen, serta metrik kapal. |
+| `mod_a_skyship.py`: `MCR`, `catmull_rom`, `ease_sinus`, `ease_parabola` | `catmull_rom_p7.py` `[DOSEN]` | Tidak diubah. Rumus satu segmen berlaku juga untuk titik 3D. |
+| `mod_a_skyship.py`: `bangun_tabel`, `t_dari_s`, `v3` | `catmull_rom_p7.py` `[DOSEN]` | Faris: `t` berjalan 0…n untuk jalur tertutup, dan `V()` dijadikan `rl.Vector3`. |
+| `mod_a_skyship.py`: `WAYPOINTS`, `_segmen`, `titik_jalur`, `tangen_jalur`, `balik_ease` | Prototipe AI (Claude) `[AI]` | Faris (adaptasi): rute 11 titik dari brief, jalur tertutup 3D, arah hadap dari turunan kurva, dan kebalikan ease lewat tabel. |
+| `mod_a_skyship.py`: kelas `Skyship` | Pola game loop P7 + prototipe AI (Claude) `[DOSEN]` + `[AI]` | Faris (adaptasi): ease ke dermaga, D→A dengan low-pass 1 s, ganti `T`/`E` tanpa loncatan, `[` `]`, metrik, ekspor, dan render kapal. |
+| `mod_a_skyship.py`: `main()` harness | `main()` `catmull_rom_p7.py` `[DOSEN]` → `[AI]` | Faris (adaptasi): harness 3D dengan satu `dt`, kamera orbit, HUD, bantuan `H`, dan kawanan tiruan `N`. |
+| `main.py`: `angin_global` | `wind_at()` `cloth_p16.py` `[DOSEN]` → `[AI]` | Faris: denyut sin(1,3 t) dipertahankan, arah diputar ke −X, dan `W` mengganti 6 ↔ 9 m/s. |
+| `main.py`: `langkah`, `potong_dt`, `impor_opsional`, `cek_tanpa_jendela` | Pola loop dosen + prototipe AI (Claude) `[DOSEN]` + `[AI]` | Faris (adaptasi): urutan A → D → C, F1–F3, `dt` dipotong ke 1/30 s, serta Modul D dan world yang opsional. |
+| `main.py`: `KameraCadangan`, HUD, bantuan, `PencatatCSV` | Kamera orbit dosen + prototipe AI (Claude) `[DOSEN]` + `[AI]` | Faris (adaptasi): panel HUD per modul, layar `H`, dan CSV 9 kolom (brief §7.5) dengan kolom Modul D kosong sebelum modul itu ada. |
 | `mod_c_cloth.py` | `cloth_p16.py`, bantuan AI pada blok berlabel | Bendera 14 × 20, angin kapal, substep dan iterasi Verlet, serta render dua sisi. |
 | `world_scene.py` | Brief tim, contoh kamera dari `cloth_p16.py`, dan bantuan AI pada blok berlabel | Nando memilih C14 dan menetapkan GLB untuk lingkungan statis. Kode world menyediakan landmark, orbit, jalur GLB, dan pembanding W3. |
 | `assets/skyport_world.glb` | Ekspor Blender C14 dengan bantuan AI berdasarkan brief dan referensi visual tim | Geometri dan tekstur lingkungan statis. |
