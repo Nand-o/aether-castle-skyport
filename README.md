@@ -132,7 +132,7 @@ Tabel berikut adalah peta kontrol `main.py`. Tekan `H` di dalam program untuk me
 
 ## Interaksi Antarmodul
 
-Interaksi berikut akan dihubungkan lewat `main.py`.
+Modul tidak saling import. Hanya `main.py` yang meng-import modul dan meneruskan keluaran satu modul ke modul lain.
 
 | Tombol | Arah | Data | Efek |
 | :---: | :---: | :--- | :--- |
@@ -140,7 +140,42 @@ Interaksi berikut akan dihubungkan lewat `main.py`.
 | `F3` | D → A | Jumlah wyvern di depan kapal | Kapal melambat sampai 50 % |
 | `F1` | A → C | Posisi dan kecepatan kapal | Angin tambahan di sekitar bendera saat kapal lewat |
 
-A↔D adalah pasangan dua arah dan A→C adalah interaksi ketiga. `main.py` akan meneruskan keluaran setiap modul ke modul lain.
+A↔D adalah pasangan dua arah dan A→C adalah interaksi ketiga. Interaksi yang dimatikan dengan tombol F dikirim sebagai `None`, atau `0` wyvern untuk D→A. Dengan begitu, modul tidak perlu tahu soal tombol F.
+
+### Urutan update per frame
+
+Setiap frame, `main.py` memotong `dt = min(frame_time, 1/30)`. Frame dengan `dt = 0`, misalnya saat jeda, dilewati. Setelah itu, `langkah()` menjalankan modul dengan urutan berikut.
+
+1. `kawanan.hitung_di_depan(kapal)` untuk D→A.
+2. `kapal.update(dt, n_boid_depan)`.
+3. `kawanan.update(dt, kapal)` memakai posisi kapal yang baru (A→D).
+4. `bendera.update(dt, angin_global, kapal)` memakai posisi kapal yang baru (A→C).
+
+### Kontrak antarmodul
+
+Nama di bawah dipakai langsung oleh `main.py`. Kalau ada nama yang berubah, `main.py` dan README perlu ikut diubah.
+
+**Modul A** (`mod_a_skyship.py`, kelas `Skyship()`)
+- `update(dt, n_boid_depan=0)`, `handle_input()`, `render_3d()`, `render_rute()`
+- `get_export_state()` → `{"pos", "vel", "forward", "radius"}`. `pos`, `vel`, dan `forward` berupa salinan array NumPy (3,), `forward` adalah vektor satuan, dan `radius` = 4,5 m.
+- `get_metrics()` → `ship_speed` (m/s), `speed_sigma` (%), `speed_scale`, `boids_ahead`, `mode_arc`, `ease`, `t`, `s`, `path_length` (m), `step_ms`
+- atribut `t_lap` (s) untuk HUD
+
+**Modul C** (`mod_c_cloth.py`, kelas `Banner(TIANG=...)`)
+- `update(dt, angin_global, kapal=None)` dengan `kapal` = keluaran `get_export_state()` Modul A atau `None`
+- `handle_input()`, `render_3d()`
+- `get_metrics()` → `stretch_mean`, `stretch_max` (pecahan, bukan %), `ship_wind_at_banner` (m/s), `tip_speed`, `mode`, `substeps`, `iters`, `bending`, `resets`, `step_ms`
+
+**Modul D** (`mod_d_boids.py`, kelas `Flock()`, disepakati dan belum ada di repo)
+- `update(dt, kapal=None)`, `hitung_di_depan(kapal) -> int`, `handle_input()` (tombol `1` `2` `3`), `render_3d()`
+- `get_metrics()` → `polarization`, `nn_dist` (m), `n_boids`, `min_ship_dist` (m), `step_ms`
+
+**World** (`world_scene.py`, bukan modul simulasi)
+- `muat_model_dunia()`, `gambar_langit(model)`, `gambar_dunia(model)`
+- `Kamera()` dengan atribut `cam` dan metode `update(dt)`
+- `get_landmarks()["tiang_bendera"]` sebagai posisi tiang untuk `Banner`
+
+Angin global sama untuk seluruh dunia, yaitu `(−S, 0, 1,5 + sin 1,3t)` m/s. Nilai S = 6 dalam keadaan normal dan 9 saat `W` menyala.
 
 ## Struktur Repo
 
