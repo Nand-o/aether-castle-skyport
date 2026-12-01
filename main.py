@@ -130,7 +130,9 @@ def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
 # ---------- Rekam CSV (L) ----------
 # [AI] pola rekam CSV dari prototipe AI, kolomnya mengikuti brief §7.5. Satu baris tiap 0,1 s waktu simulasi
 #      (±10 baris per detik), jadi saat jeda tidak ada baris baru. File di logs/ (diabaikan git).
-KOLOM_CSV = ["t", "fps", "ship_speed", "speed_scale", "stretch_mean", "stretch_max", "ship_wind_at_banner"]
+#      Kolom Modul D ditulis kosong selama mod_d_boids.py belum ada, jadi format file tidak berubah saat D masuk.
+KOLOM_CSV = ["t", "fps", "ship_speed", "speed_scale", "stretch_mean", "stretch_max", "ship_wind_at_banner",
+             "polarization", "nn_dist"]
 JEDA_CSV = 0.1             # s
 
 
@@ -172,8 +174,8 @@ class PencatatCSV:
         if self.t_terakhir is not None and 0.0 <= t - self.t_terakhir < JEDA_CSV - 1e-9:
             return
         self.t_terakhir = t
-        nilai = {**mA, **mC, "t": t, "fps": fps}       # t terakhir: mA juga punya "t" (parameter kurva)
-        self.penulis.writerow([angka_csv(nilai[k]) for k in KOLOM_CSV])
+        nilai = {**mA, **mC, **(mD or {}), "t": t, "fps": fps}   # t terakhir: mA juga punya "t" (parameter kurva)
+        self.penulis.writerow([angka_csv(nilai[k]) if k in nilai else "" for k in KOLOM_CSV])
 
 
 # ---------- Jendela: kamera dan dunia ----------
