@@ -155,7 +155,10 @@ class PencatatCSV:
     def mulai(self):
         """Buka logs/run_<waktu>.csv, tulis baris judul, kembalikan path-nya."""
         os.makedirs(self.folder, exist_ok=True)
-        path = os.path.join(self.folder, time.strftime("run_%Y%m%d_%H%M%S.csv"))
+        nama = time.strftime("run_%Y%m%d_%H%M%S")
+        path, i = os.path.join(self.folder, nama + ".csv"), 2
+        while os.path.exists(path):                    # L ditekan dua kali dalam satu detik: jangan menimpa
+            path, i = os.path.join(self.folder, f"{nama}_{i}.csv"), i + 1
         self.file = open(path, "w", newline="")
         self.penulis = csv.writer(self.file)
         self.penulis.writerow(KOLOM_CSV)
