@@ -98,12 +98,12 @@ def langkah(kapal, bendera, kawanan, inter, angin, dt):
 # [AI] menjalankan simulasi beberapa detik tanpa menggambar, lalu mencetak angka dari get_metrics().
 #      Berguna untuk memeriksa bahwa semua modul tersambung sebelum jendelanya ada.
 def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
-    """30 detik: kapal melewati bendera sekitar detik 15-20 (A->C). Tiap baris = nilai terbesar dalam 10 detik terakhir.
+    """Uji A->C selama 30 detik. Tiap baris = nilai terbesar dalam 10 detik terakhir.
     Di detik 5 ada satu frame tersendat 0,5 s; potong_dt() memotongnya, jadi kolom reset harus tetap 0.
     mati: tombol F yang dimatikan, misalnya ("F1",) -> angin kapal di bendera harus tetap 0.
     kencang: True = angin kencang (tombol W)."""
-    kapal, bendera = Skyship(), Banner()
-    kawanan = Flock() if Flock is not None else None
+    # [AI] Codex (2026-12-05): jalur cek memakai landmark yang sama dengan aplikasi.
+    kapal, bendera, kawanan = buat_modul()
     print("Modul D:", "ada" if kawanan is not None else "belum ada (F2 dan F3 tidak berpengaruh)")
     print("world_scene:", "ada" if world_scene is not None else "belum ada")
     inter = interaksi_awal()
@@ -183,6 +183,8 @@ class PencatatCSV:
 
 # ---------- Jendela: kamera dan dunia ----------
 LEBAR, TINGGI = 1280, 720
+# [AI] Codex (2026-12-05): target FPS untuk jadwal frame di main().
+FPS_TARGET = 60
 LANGIT_CADANGAN = rl.Color(178, 214, 240, 255)     # sama dengan world_scene.LANGIT
 
 
@@ -237,13 +239,18 @@ def gambar_modul(kapal, bendera, kawanan):
     bendera.render_3d()
 
 
+# [AI] Codex (2026-12-05): pasok landmark world yang sama saat mulai, reset, dan cek.
 def buat_modul():
-    """Modul baru: saat program mulai dan saat R. Tiang bendera diambil dari world_scene bila ada."""
-    if world_scene is not None:
-        bendera = Banner(TIANG=world_scene.get_landmarks()["tiang_bendera"])
-    else:
+    """Buat state baru dengan tiang bendera dan proxy menara dari world bila tersedia."""
+    if world_scene is None:
         bendera = Banner()
-    return Skyship(), bendera, (Flock() if Flock is not None else None)
+        menara = ()
+    else:
+        landmark = world_scene.get_landmarks()
+        bendera = Banner(TIANG=landmark["tiang_bendera"])
+        menara = landmark["menara"]
+    kawanan = Flock(menara=menara) if Flock is not None else None
+    return Skyship(), bendera, kawanan
 
 
 # ---------- HUD ----------
@@ -328,11 +335,15 @@ KEY_F = {"F1": rl.KEY_F1, "F2": rl.KEY_F2, "F3": rl.KEY_F3}
 
 def main():
     rl.init_window(LEBAR, TINGGI, "Aether Castle Skyport")
-    rl.set_target_fps(60)
+    # [AI] Codex (2026-12-05): pakai timer Python untuk mengatur interval frame.
+    rl.set_target_fps(0)
     kamera, model = muat_dunia()
     kapal, bendera, kawanan = buat_modul()
     inter, kencang, paused, bantuan, t = interaksi_awal(), False, False, False, 0.0
     pencatat = PencatatCSV()
+    # [AI] Codex (2026-12-05): satu jadwal untuk loop gambar, dalam detik.
+    interval_frame = 1 / FPS_TARGET
+    jadwal_frame = time.perf_counter()
     try:
         while not rl.window_should_close():
             # tombol global (brief §7.4). Tombol milik modul (T E [ ] / M B + - / 1 2 3) dibaca oleh
@@ -378,6 +389,15 @@ def main():
             if bantuan:
                 gambar_bantuan()
             rl.end_drawing()
+            # [AI] Codex (2026-12-05): tunggu sisa anggaran frame. Jika terlambat,
+            # mulai jadwal baru dari waktu aktual agar frame tidak mengejar utang.
+            jadwal_frame += interval_frame
+            selesai_frame = time.perf_counter()
+            sisa_frame = jadwal_frame - selesai_frame
+            if sisa_frame > 0.0:
+                time.sleep(sisa_frame)
+            else:
+                jadwal_frame = selesai_frame
     finally:
         pencatat.berhenti()
         if model is not None:

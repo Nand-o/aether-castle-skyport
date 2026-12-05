@@ -8,14 +8,14 @@ Aturan kerja tim Aether Castle Skyport: cabang, pesan commit, label asal kode, d
 2. Kerjakan di cabang modulmu (lihat tabel di bawah).
 3. Satu fitur per hari, dipecah menjadi **5–8 commit kecil**. Setiap commit jalan sendiri dan tesnya lulus.
 4. Di akhir hari: `git push`, lalu buka **satu pull request** ke `main`.
-5. Satu anggota lain mereview, lalu PR di-merge.
+5. Satu anggota lain melakukan review, lalu PR digabung dengan **Create a merge commit** agar riwayat commit tetap terlihat.
 
 | Cabang | Pemilik | Isi |
 | :--- | :--- | :--- |
 | `main` | semua | Selalu bisa dijalankan. Tidak ada commit langsung ke sini. |
 | `mod-a` | Faris | Modul A |
 | `mod-c`, `world` | Nando | Modul C, `world_scene.py` |
-| `mod-d` | Anggota 3 | Modul D |
+| `mod-d` | Nando | Modul D |
 | `integration` | Faris | `main.py` |
 | `docs` | siapa saja | README dan dokumen lain |
 
@@ -96,5 +96,5 @@ Setiap fungsi yang dibantu AI **wajib** berlabel `[AI]` dan tercatat di tabel at
 
 - **Judul:** sama gayanya dengan ringkasan commit, misalnya `Modul A hari 2: kapal bergerak dengan arc-length dan ease`.
 - **Isi:** template muncul otomatis (`.github/pull_request_template.md`). Di sinilah penjelasan lengkapnya ditulis, karena commit hanya satu baris: fitur apa yang masuk, daftar perubahan, asal kode (`[DOSEN]`/`[KAMI]`/`[AI]`), dan cara menguji beserta apa yang harus terlihat di layar.
-- **Reviewer:** Faris mereview D, Anggota 3 mereview A, Nando mereview `main.py`; C dan dunia direview Faris atau Anggota 3.
+- **Reviewer** untuk PR Nando (C, D, world, dan integrasi terkait) adalah Faris. Nando mereview PR Faris (A dan integrasi).
 - **Review sekaligus latihan tanya jawab:** reviewer mencoba mengubah satu parameter di kode itu dan menebak akibatnya sebelum menjalankan.
