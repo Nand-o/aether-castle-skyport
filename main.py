@@ -98,12 +98,12 @@ def langkah(kapal, bendera, kawanan, inter, angin, dt):
 # [AI] menjalankan simulasi beberapa detik tanpa menggambar, lalu mencetak angka dari get_metrics().
 #      Berguna untuk memeriksa bahwa semua modul tersambung sebelum jendelanya ada.
 def cek_tanpa_jendela(mati=(), kencang=False, detik=30.0, dt=1 / 60):
-    """30 detik: kapal melewati bendera sekitar detik 15-20 (A->C). Tiap baris = nilai terbesar dalam 10 detik terakhir.
+    """Uji A->C selama 30 detik. Tiap baris = nilai terbesar dalam 10 detik terakhir.
     Di detik 5 ada satu frame tersendat 0,5 s; potong_dt() memotongnya, jadi kolom reset harus tetap 0.
     mati: tombol F yang dimatikan, misalnya ("F1",) -> angin kapal di bendera harus tetap 0.
     kencang: True = angin kencang (tombol W)."""
-    kapal, bendera = Skyship(), Banner()
-    kawanan = Flock() if Flock is not None else None
+    # [AI] Codex (2026-12-05): jalur cek memakai landmark yang sama dengan aplikasi.
+    kapal, bendera, kawanan = buat_modul()
     print("Modul D:", "ada" if kawanan is not None else "belum ada (F2 dan F3 tidak berpengaruh)")
     print("world_scene:", "ada" if world_scene is not None else "belum ada")
     inter = interaksi_awal()
@@ -237,13 +237,18 @@ def gambar_modul(kapal, bendera, kawanan):
     bendera.render_3d()
 
 
+# [AI] Codex (2026-12-05): pasok landmark world yang sama saat mulai, reset, dan cek.
 def buat_modul():
-    """Modul baru: saat program mulai dan saat R. Tiang bendera diambil dari world_scene bila ada."""
-    if world_scene is not None:
-        bendera = Banner(TIANG=world_scene.get_landmarks()["tiang_bendera"])
-    else:
+    """Buat state baru dengan tiang bendera dan proxy menara dari world bila tersedia."""
+    if world_scene is None:
         bendera = Banner()
-    return Skyship(), bendera, (Flock() if Flock is not None else None)
+        menara = ()
+    else:
+        landmark = world_scene.get_landmarks()
+        bendera = Banner(TIANG=landmark["tiang_bendera"])
+        menara = landmark["menara"]
+    kawanan = Flock(menara=menara) if Flock is not None else None
+    return Skyship(), bendera, kawanan
 
 
 # ---------- HUD ----------
