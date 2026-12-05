@@ -1,52 +1,70 @@
-"""
-Pertemuan 18 - Perilaku Kelompok (Flocking Systems / Boids Algorithm)
-Praktikum: koding 3 aturan Boids (Cohesion, Separation, Alignment) pada sekawanan objek.
-Rujukan: Parent, R. (2012). Computer Animation: Algorithms and Techniques, Bab 7.4;
-         Reynolds, C. (1987) "Flocks, Herds, and Schools: A Distributed Behavioral Model".
+# [AI] Codex, 2026-12-05: dokumentasi modul 3D. Review Nando: pending.
+"""Kawanan wyvern 3D, berdasarkan boids_p18.py (Med Irzal, Pertemuan 18).
 
-Jalankan:  pip install raylib numpy   lalu   python boids_p18.py
-Kontrol :  1 cohesion, 2 separation, 3 alignment (on/off), N mode NumPy / loop Python,
-           tahan klik kiri = pemangsa (boid kabur), atas/bawah = jumlah boid,
-           V tampilkan area pandang boid 0, R acak ulang, P jeda
+P dan V berbentuk (N, 3), +Y ke atas. Integrator Euler semi-implisit P14:
+hitung percepatan dari keadaan lama, perbarui dan batasi kecepatan, lalu
+majukan posisi. main.py memberi satu dt dan snapshot kapal dari Modul A.
+
+Jalankan python mod_d_boids.py untuk melihat harness. Tekan H untuk bantuan.
+Teori kawanan: Reynolds (1987), Parent (2012) §11.1.1.
 """
+
+# [DOSEN] boids_p18.py, impor modul yang sama.
 import math
 import time
 import numpy as np
 import pyray as rl
 
-# ---------- Parameter ----------
-W, H, SCALE = 960, 640, 100.0          # layar 9,6 m x 6,4 m
-WORLD = np.array([W / SCALE, H / SCALE])
-PARAMS = dict(
-    radius=0.9,         # jari-jari pandang (m)
-    sep_radius=0.35,    # jarak minimum yang dijaga (m)
-    fov=math.radians(270),   # sudut pandang total; belakang tidak terlihat
-    max_speed=2.0, min_speed=0.8, max_force=4.0,
-    w_coh=1.0, w_sep=2.5, w_ali=1.0,
-    margin=1.0, wall=2.0,               # tepi dunia: belok bila terlalu dekat
-    flee_radius=1.6, w_flee=3.0,
-)
 
+# [AI] Codex, 2026-12-05: parameter awal Skyport (brief §5.3 dan jalur Modul A).
+N_BOIDS = 50                              # ekor, awal yang wajar 20–80
+SEED_AWAL = 1                            # untuk mengulang kondisi awal saat R
+LO = np.array([-50.0, 5.6, -40.0])        # m, sudut bawah ruang terbang
+HI = np.array([48.0, 40.0, 49.0])        # m, sudut atas ruang terbang
+SPAWN_LO = (-15.0, 26.0, -36.0)          # m, volume awal di sisi utara
+SPAWN_HI = (15.0, 35.0, -24.0)
+PARAMS = dict(
+    radius=10.0,                         # m, jangkauan melihat tetangga; 4–15
+    sep_radius=3.9,                      # m, sekitar 0,35/0,9 kali radius P18
+    fov=math.radians(270),               # rad, bukaan total; 120–360 derajat
+    min_speed=2.5, max_speed=6.0,        # m/s, jaga 0 < min_speed <= max_speed
+    max_force=4.0,                       # m/s², batas tiap steer_to; 2–8
+    w_coh=1.0, w_sep=2.5, w_ali=1.0,     # bobot aturan, masing-masing 0–4
+    margin=7.0, wall=2.0,                # m dan bobot, zona belok dekat batas
+    flee_radius=16.0, w_flee=3.0,        # m dan bobot, respons terhadap kapal
+)
+JARAK_DEPAN = 25.0                        # m, batas hitungan D -> A; 10–30
+SUDUT_DEPAN = 40.0                        # derajat, setengah bukaan; 20–60
+TOMBOL_ATURAN = (rl.KEY_ONE, rl.KEY_TWO, rl.KEY_THREE)
+NAMA_ATURAN = ("cohesion", "separation", "alignment")
+
+
+# [DOSEN] boids_p18.py — limit, tidak diubah.
 def limit(v, m):
     """Batasi panjang vektor (baris) ke m."""
     n = np.linalg.norm(v, axis=-1, keepdims=True)
     return np.where(n > m, v * (m / np.maximum(n, 1e-9)), v)
 
+
+# [DOSEN] boids_p18.py — steer_to, tidak diubah.
 def steer_to(desired, vel, p):
     """Reynolds: steering = kecepatan yang diinginkan - kecepatan sekarang."""
     n = np.linalg.norm(desired, axis=-1, keepdims=True)
     desired = desired / np.maximum(n, 1e-9) * p["max_speed"]
     return np.where(n > 1e-9, limit(desired - vel, p["max_force"]), 0.0)
 
+
+# [AI] Codex, 2026-12-05: wall_force P18 memakai batas LO dan HI untuk tiga sumbu.
 def wall_force(P, V, p):
-    """Dekat tepi: kecepatan yang diinginkan diarahkan kembali ke dalam."""
-    inward = (P < p["margin"]).astype(float) - (P > WORLD - p["margin"])
+    """Belokkan boid dari sisi kotak yang didekati."""
+    inward = (P < LO + p["margin"]).astype(float) - (P > HI - p["margin"])
     near = np.any(inward != 0, axis=1, keepdims=True)
-    desired = np.where(near, V / np.maximum(np.linalg.norm(V, axis=1, keepdims=True), 1e-9)
-                       + 2.0 * inward, 0.0)
+    heading = V / np.maximum(np.linalg.norm(V, axis=1, keepdims=True), 1e-9)
+    desired = np.where(near, heading + 2.0 * inward, 0.0)
     return p["wall"] * steer_to(desired, V, p)
 
-# ---------- Versi NumPy: semua pasangan sekaligus ----------
+
+# [DOSEN] boids_p18.py — neighbors, tidak diubah.
 def neighbors(P, V, p):
     D = P[None, :, :] - P[:, None, :]              # D[i, j] = posisi j - posisi i
     dist = np.linalg.norm(D, axis=-1)
@@ -55,6 +73,8 @@ def neighbors(P, V, p):
     see = (dist > 0) & (dist < p["radius"]) & (cos_ang > math.cos(p["fov"] / 2))
     return D, dist, see
 
+
+# [DOSEN] boids_p18.py — rules_numpy, tidak diubah.
 def rules_numpy(P, V, p, on=(True, True, True)):
     D, dist, see = neighbors(P, V, p)
     cnt = see.sum(1, keepdims=True)
@@ -72,136 +92,238 @@ def rules_numpy(P, V, p, on=(True, True, True)):
         acc += p["w_ali"] * np.where(has, steer_to(avg_v, V, p), 0.0)
     return acc
 
-# ---------- Versi loop Python: satu boid satu boid (mudah dibaca, lambat) ----------
-def rules_loop(P, V, p, on=(True, True, True)):
-    n = len(P)
-    acc = np.zeros_like(P)
-    cos_half = math.cos(p["fov"] / 2)
-    for i in range(n):
-        px, py, vx, vy = P[i, 0], P[i, 1], V[i, 0], V[i, 1]
-        sp = math.hypot(vx, vy) or 1e-9
-        cx = cy = ax = ay = sx = sy = 0.0
-        k = 0
-        for j in range(n):
-            if j == i:
-                continue
-            dx, dy = P[j, 0] - px, P[j, 1] - py
-            d = math.hypot(dx, dy)
-            if d >= p["radius"] or d == 0 or (dx * vx + dy * vy) / (d * sp) <= cos_half:
-                continue
-            k += 1
-            cx += P[j, 0]; cy += P[j, 1]
-            ax += V[j, 0]; ay += V[j, 1]
-            if d < p["sep_radius"]:
-                sx -= dx / (d * d); sy -= dy / (d * d)
-        vi = V[i:i + 1]
-        if on[1]:
-            acc[i] += p["w_sep"] * steer_to(np.array([[sx, sy]]), vi, p)[0]
-        if k == 0:
-            continue
-        if on[0]:
-            acc[i] += p["w_coh"] * steer_to(np.array([[cx / k - px, cy / k - py]]), vi, p)[0]
-        if on[2]:
-            acc[i] += p["w_ali"] * steer_to(np.array([[ax / k, ay / k]]), vi, p)[0]
-    return acc
 
-# ---------- Langkah simulasi ----------
-def step(P, V, dt, p, on=(True, True, True), use_numpy=True, predator=None):
-    acc = (rules_numpy if use_numpy else rules_loop)(P, V, p, on)
-    acc += wall_force(P, V, p)
-    if predator is not None:                         # kabur dari pemangsa
-        away = P - predator
-        d = np.linalg.norm(away, axis=1, keepdims=True)
-        acc += p["w_flee"] * np.where(d < p["flee_radius"], steer_to(away, V, p), 0.0)
-    V += acc * dt                                    # semi-implisit Euler (P14)
+# [AI] Codex, 2026-12-05: blok predator dari step P18 dijadikan fungsi flee.
+def flee(P, V, p, pusat, jari):
+    """P18: arah menjauh dari pusat, aktif untuk jarak di bawah jari."""
+    away = P - pusat
+    d = np.linalg.norm(away, axis=1, keepdims=True)
+    return p["w_flee"] * np.where(d < jari, steer_to(away, V, p), 0.0)
+
+
+# [AI] Codex, 2026-12-05: step P18 dipakai di 3D dengan predator dari Modul A.
+def step(P, V, dt, p, on, predator=None):
+    acc = rules_numpy(P, V, p, on) + wall_force(P, V, p)
+    if predator is not None:
+        acc += flee(P, V, p, predator, p["flee_radius"])
+
+    # P14/P18: semi-implisit. Batasi laju baru sebelum memakainya untuk posisi.
+    V += acc * dt
     sp = np.linalg.norm(V, axis=1, keepdims=True)
+    mati = sp[:, 0] <= 1e-9
+    V[mati] = (p["min_speed"], 0.0, 0.0)  # V nol belum punya arah. Pakai +X.
+    sp[mati] = p["min_speed"]
     V[:] = V / np.maximum(sp, 1e-9) * np.clip(sp, p["min_speed"], p["max_speed"])
     P += V * dt
-    np.clip(P, 0, WORLD, out=P)
+    np.clip(P, LO, HI, out=P)
 
+
+# [AI] Codex, 2026-12-05: inisialisasi P18 pada volume 3D di sisi utara.
 def spawn(n, rng):
-    P = rng.uniform([0.5, 0.5], WORLD - 0.5, size=(n, 2))
-    ang = rng.uniform(0, 2 * np.pi, n)
-    V = np.stack([np.cos(ang), np.sin(ang)], 1) * 1.2
+    P = rng.uniform(SPAWN_LO, SPAWN_HI, size=(n, 3))
+    arah = rng.normal(size=(n, 3))
+    # Normalisasi vektor Gaussian memberi arah acak tanpa memilih sumbu utama.
+    arah /= np.maximum(np.linalg.norm(arah, axis=1, keepdims=True), 1e-9)
+    V = arah * (PARAMS["min_speed"] + PARAMS["max_speed"]) / 2
     return P, V
 
-# ---------- Ukuran perilaku kelompok ----------
+
+# [DOSEN] boids_p18.py — polarization, tidak diubah.
 def polarization(V):
     """1 = semua searah, ~0 = arah acak."""
     u = V / np.linalg.norm(V, axis=1, keepdims=True)
     return float(np.linalg.norm(u.mean(0)))
 
+
+# [DOSEN] boids_p18.py — nearest_dist, tidak diubah.
 def nearest_dist(P):
     d = np.linalg.norm(P[None] - P[:, None], axis=-1)
     np.fill_diagonal(d, np.inf)
     return float(d.min(1).mean())
 
-# ---------- Render ----------
-def to_screen(x, y):
-    return rl.Vector2(x * SCALE, H - y * SCALE)
 
-def draw_boid(pos, vel, color):
-    u = vel / (np.linalg.norm(vel) or 1.0)
-    nx, ny = -u[1], u[0]
-    tip = pos + u * 0.14
-    l, r = pos - u * 0.08 + np.array([nx, ny]) * 0.06, pos - u * 0.08 - np.array([nx, ny]) * 0.06
-    rl.draw_triangle(to_screen(*tip), to_screen(*l), to_screen(*r), color)   # urutan CCW di layar
+# [AI] Codex, 2026-12-05: ukuran wyvern segitiga dan kamera harness.
+PANJANG_BADAN = 1.8                       # m, panjang tampak; 1–3
+RENTANG_SAYAP = 2.6                       # m, ujung ke ujung; 2–4
+WARNA_BADAN = (88, 39, 41, 255)
+WARNA_SAYAP = (177, 79, 52, 255)
+WARNA_SAYAP_GELAP = (134, 54, 47, 255)
+LEBAR, TINGGI = 1280, 720
+KAMERA_TARGET = (0.0, 17.0, -4.0)
+KAMERA_R = 96.0                          # m, radius orbit; 70–120
+KAMERA_H = 32.0                          # m, tinggi di atas target; 20–45
+KAMERA_PUTAR = 1.2                        # rad/s, laju panah kiri/kanan
 
-def heading_color(v):
-    hue = (math.degrees(math.atan2(v[1], v[0])) + 360) % 360
-    return rl.color_from_hsv(hue, 0.55, 0.95)
 
-def main():
-    rng = np.random.default_rng(1)
-    n = 200
-    P, V = spawn(n, rng)
-    on, use_numpy, show_view, paused = [True, True, True], True, False, False
-    rl.init_window(W, H, "P18 - Boids: cohesion, separation, alignment")
-    rl.set_target_fps(60)
-    while not rl.window_should_close():
-        dt = min(rl.get_frame_time(), 1 / 30)
-        for key, idx in ((rl.KEY_ONE, 0), (rl.KEY_TWO, 1), (rl.KEY_THREE, 2)):
-            if rl.is_key_pressed(key): on[idx] = not on[idx]
-        if rl.is_key_pressed(rl.KEY_N): use_numpy = not use_numpy
-        if rl.is_key_pressed(rl.KEY_V): show_view = not show_view
-        if rl.is_key_pressed(rl.KEY_P): paused = not paused
-        if rl.is_key_pressed(rl.KEY_UP): n = min(n * 2, 800); P, V = spawn(n, rng)
-        if rl.is_key_pressed(rl.KEY_DOWN): n = max(n // 2, 25); P, V = spawn(n, rng)
-        if rl.is_key_pressed(rl.KEY_R): P, V = spawn(n, rng)
-        predator = None
-        if rl.is_mouse_button_down(rl.MOUSE_BUTTON_LEFT):
-            predator = np.array([rl.get_mouse_x() / SCALE, (H - rl.get_mouse_y()) / SCALE])
+# [AI] Codex, 2026-12-05: konversi koordinat untuk gambar saja.
+def v3(p):
+    return rl.Vector3(float(p[0]), float(p[1]), float(p[2]))
 
+
+# [AI] Codex, 2026-12-05: orientasi dari kecepatan dan tiga segitiga per wyvern.
+def draw_boid(pos, vel, warna):
+    laju = np.linalg.norm(vel)
+    maju = vel / laju if laju > 1e-9 else np.array([1.0, 0.0, 0.0])
+    # Gunakan sumbu lain bila heading hampir sejajar +Y agar cross tidak nol.
+    acuan = (0.0, 0.0, 1.0) if abs(maju[1]) > 0.98 else (0.0, 1.0, 0.0)
+    kanan = np.cross(maju, acuan)
+    kanan /= np.linalg.norm(kanan)
+    atas = np.cross(kanan, maju)
+    kepala = v3(pos + maju * (PANJANG_BADAN / 2))
+    ekor = pos - maju * (PANJANG_BADAN / 2)
+    kiri = v3(pos - kanan * 0.25 - maju * 0.27)
+    kanan_badan = v3(pos + kanan * 0.25 - maju * 0.27)
+    pangkal = v3(ekor)
+    tepi = pos - maju * 0.42 + atas * 0.16
+    sayap_kiri = v3(tepi - kanan * (RENTANG_SAYAP / 2))
+    sayap_kanan = v3(tepi + kanan * (RENTANG_SAYAP / 2))
+    rl.draw_triangle_3d(kepala, kiri, kanan_badan, warna[0])
+    rl.draw_triangle_3d(kepala, sayap_kiri, pangkal, warna[1])
+    rl.draw_triangle_3d(kepala, pangkal, sayap_kanan, warna[2])
+
+
+# [AI] Codex, 2026-12-05: pola orbit kamera P16 untuk harness D.
+def posisi_kamera(sudut):
+    x, y, z = KAMERA_TARGET
+    return v3((x + KAMERA_R * math.sin(sudut), y + KAMERA_H,
+               z + KAMERA_R * math.cos(sudut)))
+
+
+# [AI] Codex, 2026-12-05: Flock mengemas state P18 dan kontrak brief §5.3/§6.2.
+class Flock:
+    # [AI] Codex, 2026-12-05: state per instance dan seed yang dapat diulang.
+    def __init__(self, n=N_BOIDS, seed=SEED_AWAL):
+        if n < 1:
+            raise ValueError("Jumlah boid harus minimal satu.")
+        self.rng = np.random.default_rng(seed)
+        self.P, self.V = spawn(n, self.rng)
+        self.p = PARAMS.copy()
+        self.on = [True, True, True]
+        self.step_ms = 0.0
+        self.min_ship_dist = math.inf
+        self.resets = 0
+
+    # [AI] Codex, 2026-12-05: tiga sakelar P18, dibaca dari harness atau main.py.
+    def handle_input(self):
+        for i, key in enumerate(TOMBOL_ATURAN):
+            if rl.is_key_pressed(key):
+                self.on[i] = not self.on[i]
+
+    # [AI] Codex, 2026-12-05: shared dt, input F2, reset numerik dan timer.
+    def update(self, dt, kapal=None):
+        if dt <= 0.0:
+            return
         t0 = time.perf_counter()
-        if not paused:
-            step(P, V, dt, PARAMS, tuple(on), use_numpy, predator)
-        ms = (time.perf_counter() - t0) * 1000
-
-        rl.begin_drawing()
-        rl.clear_background(rl.Color(20, 24, 36, 255))
-        if show_view:   # area pandang boid 0: kipas sudut fov, sektor belakang buta
-            h, half, R = math.atan2(V[0, 1], V[0, 0]), PARAMS["fov"] / 2, PARAMS["radius"]
-            angs = np.linspace(h - half, h + half, 41)
-            pts = [P[0] + R * np.array([math.cos(a), math.sin(a)]) for a in angs]
-            for a1, a2 in zip(pts, pts[1:]):
-                rl.draw_triangle(to_screen(*P[0]), to_screen(*a1), to_screen(*a2), rl.Color(80, 120, 200, 60))
-            c = to_screen(*P[0])
-            rl.draw_circle_lines(int(c.x), int(c.y), PARAMS["sep_radius"] * SCALE, rl.Color(242, 140, 40, 200))
+        predator = kapal["pos"] if kapal is not None else None
+        step(self.P, self.V, dt, self.p, self.on, predator)
+        if not (np.all(np.isfinite(self.P)) and np.all(np.isfinite(self.V))):
+            self.P, self.V = spawn(len(self.P), self.rng)
+            self.resets += 1
+        self.min_ship_dist = math.inf
         if predator is not None:
-            ps = to_screen(*predator)
-            rl.draw_circle_lines(int(ps.x), int(ps.y), PARAMS["flee_radius"] * SCALE, rl.Color(190, 33, 55, 160))
-            rl.draw_circle_v(ps, 8, rl.Color(190, 33, 55, 255))
-        for i in range(n):
-            draw_boid(P[i], V[i], rl.ORANGE if (show_view and i == 0) else heading_color(V[i]))
-        names = ("cohesion", "separation", "alignment")
-        rules = "  ".join(f"{k + 1}:{nm} {'on' if on[k] else 'off'}" for k, nm in enumerate(names))
-        rl.draw_text(f"boid: {n}   mode: {'NumPy' if use_numpy else 'loop Python'}   update: {ms:.1f} ms",
-                     20, 16, 20, rl.RAYWHITE)
-        rl.draw_text(f"{rules}   polarisasi: {polarization(V):.2f}", 20, 42, 18, rl.LIGHTGRAY)
-        rl.draw_text("klik kiri pemangsa | atas/bawah jumlah | N mode | V area pandang | R acak | P jeda",
-                     20, H - 26, 16, rl.LIGHTGRAY)
-        rl.end_drawing()
-    rl.close_window()
+            self.min_ship_dist = float(np.min(np.linalg.norm(self.P - predator, axis=1)))
+        self.step_ms = (time.perf_counter() - t0) * 1000.0
 
+    # [AI] Codex, 2026-12-05: hitungan kerucut F3 dari brief §5.3.
+    def hitung_di_depan(self, kapal, jarak=JARAK_DEPAN, sudut=SUDUT_DEPAN):
+        d = self.P - kapal["pos"]
+        dist = np.linalg.norm(d, axis=1)
+        # Dot pada forward satuan dibagi jarak menghasilkan cosinus sudut.
+        cosang = (d @ kapal["forward"]) / np.maximum(dist, 1e-9)
+        return int(np.count_nonzero((dist > 0.0) & (dist < jarak)
+                                    & (cosang > math.cos(math.radians(sudut)))))
+
+    # [AI] Codex, 2026-12-05: snapshot mandiri untuk menguji clearance.
+    def get_export_state(self):
+        return {"pos": self.P.copy(), "vel": self.V.copy()}
+
+    # [AI] Codex, 2026-12-05: gabungkan metrik P18 dengan metrik integrasi.
+    def get_metrics(self):
+        bergerak = np.linalg.norm(self.V, axis=1) > 1e-9
+        n_bergerak = int(np.count_nonzero(bergerak))
+        # V nol memberi kontribusi nol pada rata-rata N arah, tanpa 0/0 di P18.
+        phi = polarization(self.V[bergerak]) * n_bergerak / len(self.V) if n_bergerak else 0.0
+        return {"polarization": min(1.0, phi), "nn_dist": nearest_dist(self.P),
+                "n_boids": len(self.P), "min_ship_dist": self.min_ship_dist,
+                "resets": self.resets, "step_ms": self.step_ms}
+
+    # [AI] Codex, 2026-12-05: gambar dua sisi dengan flush seperti Modul C.
+    def render_3d(self):
+        warna = tuple(rl.Color(*rgba) for rgba in (WARNA_BADAN, WARNA_SAYAP, WARNA_SAYAP_GELAP))
+        rl.rl_draw_render_batch_active()
+        rl.rl_disable_backface_culling()
+        try:
+            for pos, vel in zip(self.P, self.V):
+                draw_boid(pos, vel, warna)
+        finally:
+            rl.rl_draw_render_batch_active()
+            rl.rl_enable_backface_culling()
+
+
+# [AI] Codex, 2026-12-05: HUD ringkas untuk melihat efek aturan P18.
+def gambar_hud(kawanan, paused):
+    m = kawanan.get_metrics()
+    aturan = "   ".join(f"{i} {nama}: {'on' if aktif else 'off'}"
+                        for i, (nama, aktif) in enumerate(zip(NAMA_ATURAN, kawanan.on), 1))
+    rl.draw_rectangle(10, 10, 660, 94, rl.fade(rl.RAYWHITE, 0.9))
+    rl.draw_text(f"Modul D - Wyvern   |   {aturan}", 20, 20, 18, rl.DARKGRAY)
+    rl.draw_text(f"boid {m['n_boids']}   polarisasi {m['polarization']:.2f}   "
+                 f"jarak tetangga {m['nn_dist']:.2f} m", 20, 44, 18, rl.DARKGRAY)
+    status = "   JEDA" if paused else ""
+    rl.draw_text(f"update {m['step_ms']:.2f} ms   reset {m['resets']}{status}   |   H bantuan",
+                 20, 68, 18, rl.DARKGRAY)
+    rl.draw_fps(LEBAR - 100, 16)
+
+
+# [AI] Codex, 2026-12-05: daftar kontrol harness berdasarkan peta tombol proyek.
+def gambar_bantuan():
+    x, y = LEBAR // 2 - 240, TINGGI // 2 - 86
+    rl.draw_rectangle(x, y, 480, 172, rl.fade(rl.BLACK, 0.85))
+    rl.draw_text("Kontrol Modul D", x + 18, y + 15, 24, rl.RAYWHITE)
+    rl.draw_text("1 cohesion   2 separation   3 alignment", x + 18, y + 52, 20, rl.RAYWHITE)
+    rl.draw_text("Kiri/kanan orbit   P jeda   R ulang", x + 18, y + 84, 20, rl.RAYWHITE)
+    rl.draw_text("H tutup bantuan", x + 18, y + 116, 20, rl.RAYWHITE)
+
+
+# [AI] Codex, 2026-12-05: main P18 diadaptasi menjadi harness 3D tanpa import modul lain.
+def main():
+    rl.init_window(LEBAR, TINGGI, "Aether Castle Skyport - Modul D")
+    try:
+        rl.set_target_fps(60)
+        kawanan = Flock()
+        sudut = math.pi + 0.6
+        kamera = rl.Camera3D(posisi_kamera(sudut), v3(KAMERA_TARGET),
+                             v3((0.0, 1.0, 0.0)), 45.0, rl.CAMERA_PERSPECTIVE)
+        paused = bantuan = False
+        while not rl.window_should_close():
+            dt = min(rl.get_frame_time(), 1 / 30)
+            if rl.is_key_pressed(rl.KEY_H):
+                bantuan = not bantuan
+            if rl.is_key_pressed(rl.KEY_P):
+                paused = not paused
+            if rl.is_key_pressed(rl.KEY_R):
+                kawanan = Flock()
+            arah = int(rl.is_key_down(rl.KEY_RIGHT)) - int(rl.is_key_down(rl.KEY_LEFT))
+            sudut += arah * KAMERA_PUTAR * dt
+            kamera.position = posisi_kamera(sudut)
+            kawanan.handle_input()
+            if not paused:
+                kawanan.update(dt)
+
+            rl.begin_drawing()
+            rl.clear_background(rl.Color(181, 215, 239, 255))
+            rl.begin_mode_3d(kamera)
+            rl.draw_grid(20, 5.0)
+            kawanan.render_3d()
+            rl.end_mode_3d()
+            gambar_hud(kawanan, paused)
+            if bantuan:
+                gambar_bantuan()
+            rl.end_drawing()
+    finally:
+        rl.close_window()
+
+
+# [DOSEN] boids_p18.py, pola pemanggilan harness mandiri.
 if __name__ == "__main__":
     main()
