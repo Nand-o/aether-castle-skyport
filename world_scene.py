@@ -269,11 +269,28 @@ def gambar_dunia(model=None):
 # ---------- Data untuk modul lain (lewat main.py) ----------
 # [AI] Claude (2026-11-23): proxy bola awal dari landmark brief §4.4 dan §5.3.
 # Codex (2026-11-26): get_landmarks() menyalin daftar proxy agar pemanggil tidak mengubah data world.
-# Pusat proxy di setengah tinggi bangunan; margin dan bentuk akhir diperiksa bersama Modul D.
+# Pusat proxy menara sudut dan gerbang berada di setengah tinggi bangunan.
+# [AI] Codex (2026-12-05): bagi keep dan spire agar kemudi mulai di sekitar bagian yang dilalui wyvern.
+KEEP_PROXY_OFFSET = KEEP_UKURAN[0] / 4   # m, pusat separuh tapak ke barat dan timur
+KEEP_PROXY_Y = KEEP_DINDING - 1.0        # m, dekat dinding atas; uji 11–14 m
+KEEP_PROXY_R = 9.0                      # m, radius tiap proxy keep; uji 8–10 m
+TIANG_PROXY_OFFSET = (TIANG_PUNCAK - SPIRE_TINGGI) / 4  # m, pusat tiap separuh tiang
+TIANG_PROXY_R = 0.30                     # m, radius tiang pada mesh C14
+# (y, radius) dalam m. C14 punya badan lebar di y=22, atap menyempit di atas y=24,2,
+# dan dua pusat proxy di sepanjang tiang. Modul D menambahkan margin pada tiap radius.
+SPIRE_PROXY = (
+    (8.0, SPIRE_R),
+    (16.0, SPIRE_R),
+    (22.0, SPIRE_R),
+    (27.0, 2.35),
+    (SPIRE_TINGGI + TIANG_PROXY_OFFSET, TIANG_PROXY_R),
+    (TIANG_PUNCAK - TIANG_PROXY_OFFSET, TIANG_PROXY_R),
+)
 MENARA = ([((x, MENARA_SUDUT_TINGGI / 2, z), MENARA_SUDUT_R) for x, z in MENARA_SUDUT]
           + [((x, GERBANG_TINGGI / 2, z), GERBANG_R) for x, z in GERBANG]
-          + [((SPIRE_PUSAT[0], SPIRE_TINGGI / 2, SPIRE_PUSAT[1]), SPIRE_R),
-             ((KEEP_PUSAT[0], KEEP_ATAP / 2, KEEP_PUSAT[1]), math.hypot(*KEEP_UKURAN) / 2)])
+          + [((SPIRE_PUSAT[0], y, SPIRE_PUSAT[1]), r) for y, r in SPIRE_PROXY]
+          + [((KEEP_PUSAT[0] + dx, KEEP_PROXY_Y, KEEP_PUSAT[1]), KEEP_PROXY_R)
+             for dx in (-KEEP_PROXY_OFFSET, KEEP_PROXY_OFFSET)])
 
 def get_landmarks():
     """Read-only coordinates for main.py to pass on (modules never import world_scene):
