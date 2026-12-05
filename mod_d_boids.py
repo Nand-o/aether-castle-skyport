@@ -163,23 +163,32 @@ def v3(p):
     return rl.Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 
-# [AI] Codex, 2026-12-05: orientasi dari kecepatan dan tiga segitiga per wyvern.
-def draw_boid(pos, vel, warna):
-    laju = np.linalg.norm(vel)
-    maju = vel / laju if laju > 1e-9 else np.array([1.0, 0.0, 0.0])
-    # Gunakan sumbu lain bila heading hampir sejajar +Y agar cross tidak nol.
-    acuan = (0.0, 0.0, 1.0) if abs(maju[1]) > 0.98 else (0.0, 1.0, 0.0)
+# [AI] Codex, 2026-12-05: hitung titik ketiga segitiga untuk seluruh kawanan sekaligus.
+def titik_wyvern(P, V):
+    laju = np.linalg.norm(V, axis=1, keepdims=True)
+    maju = V / np.maximum(laju, 1e-9)
+    maju[laju[:, 0] <= 1e-9] = (1.0, 0.0, 0.0)
+    # Pilih acuan Z untuk heading hampir vertikal agar cross tetap punya panjang.
+    vertikal = np.abs(maju[:, 1]) > 0.98
+    acuan = np.zeros_like(maju)
+    acuan[:, 1] = ~vertikal
+    acuan[:, 2] = vertikal
     kanan = np.cross(maju, acuan)
-    kanan /= np.linalg.norm(kanan)
+    kanan /= np.linalg.norm(kanan, axis=1, keepdims=True)
     atas = np.cross(kanan, maju)
-    kepala = v3(pos + maju * (PANJANG_BADAN / 2))
-    ekor = pos - maju * (PANJANG_BADAN / 2)
-    kiri = v3(pos - kanan * 0.25 - maju * 0.27)
-    kanan_badan = v3(pos + kanan * 0.25 - maju * 0.27)
-    pangkal = v3(ekor)
-    tepi = pos - maju * 0.42 + atas * 0.16
-    sayap_kiri = v3(tepi - kanan * (RENTANG_SAYAP / 2))
-    sayap_kanan = v3(tepi + kanan * (RENTANG_SAYAP / 2))
+    kepala = P + maju * (PANJANG_BADAN / 2)
+    pangkal = P - maju * (PANJANG_BADAN / 2)
+    kiri = P - kanan * 0.25 - maju * 0.27
+    kanan_badan = P + kanan * 0.25 - maju * 0.27
+    tepi = P - maju * 0.42 + atas * 0.16
+    sayap_kiri = tepi - kanan * (RENTANG_SAYAP / 2)
+    sayap_kanan = tepi + kanan * (RENTANG_SAYAP / 2)
+    return kepala, kiri, kanan_badan, pangkal, sayap_kiri, sayap_kanan
+
+
+# [AI] Codex, 2026-12-05: orientasi dari kecepatan dan tiga segitiga per wyvern.
+def draw_boid(titik, warna):
+    kepala, kiri, kanan_badan, pangkal, sayap_kiri, sayap_kanan = map(v3, titik)
     rl.draw_triangle_3d(kepala, kiri, kanan_badan, warna[0])
     rl.draw_triangle_3d(kepala, sayap_kiri, pangkal, warna[1])
     rl.draw_triangle_3d(kepala, pangkal, sayap_kanan, warna[2])
@@ -254,11 +263,12 @@ class Flock:
     # [AI] Codex, 2026-12-05: gambar dua sisi dengan flush seperti Modul C.
     def render_3d(self):
         warna = tuple(rl.Color(*rgba) for rgba in (WARNA_BADAN, WARNA_SAYAP, WARNA_SAYAP_GELAP))
+        titik = titik_wyvern(self.P, self.V)
         rl.rl_draw_render_batch_active()
         rl.rl_disable_backface_culling()
         try:
-            for pos, vel in zip(self.P, self.V):
-                draw_boid(pos, vel, warna)
+            for boid in zip(*titik):
+                draw_boid(boid, warna)
         finally:
             rl.rl_draw_render_batch_active()
             rl.rl_enable_backface_culling()
