@@ -19,7 +19,7 @@ import numpy as np
 import pyray as rl
 
 from mod_a_skyship import Skyship
-from mod_c_cloth import Banner
+from mod_c_cloth import Banner, DT as DT_PEGAS    # [AI] Claude (2026-12-07): langkah terbesar mode pegas, untuk HUD
 
 
 # ---------- Modul opsional ----------
@@ -256,15 +256,21 @@ def buat_modul():
 # ---------- HUD ----------
 # [AI] isi HUD dari get_metrics() tiap modul (brief §5, §7.5): satu panel per modul, status F1-F3 di bawah.
 #      Teksnya dibuat terpisah dari kode gambar, supaya bisa dites tanpa jendela.
+# [AI] Claude (2026-12-07): mode pegas menampilkan langkahnya sendiri (substep x iterasi hanya milik Verlet),
+#      dan panel D menampilkan status aturan 1 2 3 dari tambahan_hud_d().
 def isi_hud(mA, mC, mD, t_lap):
     """[(judul, [baris, ...]), ...] untuk tiga panel modul. mD = None bila Modul D belum ada."""
+    if mC["mode"] == "verlet":
+        metode = f"{mC['substeps']} substep x {mC['iters']} iterasi (+ -)"
+    else:
+        metode = f"langkah <= {1000 * DT_PEGAS:.2f} ms"
     panel = [("Modul A - kapal langit", [
         f"mode (T): {'arc-length' if mA['mode_arc'] else 't seragam'}   ease (E): {'on' if mA['ease'] else 'off'}",
         f"kecepatan {mA['ship_speed']:.2f} m/s   simpangan {mA['speed_sigma']:.1f} %",
         f"putaran ([ ]) {t_lap:.1f} s   boid di depan {mA['boids_ahead']}   skala {mA['speed_scale']:.2f}",
         f"update {mA['step_ms']:.2f} ms"]),
         ("Modul C - bendera", [
-        f"metode (M): {mC['mode']}   {mC['substeps']} substep x {mC['iters']} iterasi (+ -)",
+        f"metode (M): {mC['mode']}   {metode}",
         f"regang rata-rata {100 * mC['stretch_mean']:.2f} %   maks {100 * mC['stretch_max']:.1f} %",
         f"angin kapal {mC['ship_wind_at_banner']:.2f} m/s   ujung {mC['tip_speed']:.2f} m/s",
         f"lentur (B): {'on' if mC['bending'] else 'off'}   reset {mC['resets']}   update {mC['step_ms']:.2f} ms"])]
@@ -274,15 +280,29 @@ def isi_hud(mA, mC, mD, t_lap):
         panel.append(("Modul D - kawanan", [
             f"boid {mD['n_boids']}   polarisasi {mD['polarization']:.2f}",
             f"jarak tetangga {mD['nn_dist']:.2f} m   ke kapal {mD['min_ship_dist']:.1f} m",
+            "  ".join(f"{i} {nama} {'on' if aktif else 'off'}"
+                      for i, (nama, aktif) in enumerate(zip(NAMA_ATURAN, mD["aturan"]), 1)),
             f"update {mD['step_ms']:.2f} ms"]))
     return panel
 
 
-def teks_status(inter, kencang, paused, rekam=False):
-    """Baris bawah: F1-F3, angin, jeda, rekam CSV."""
+# [AI] Claude (2026-12-07): dua isian panel D yang disusun di main.py. Jarak diukur di sini supaya tetap ada
+#      saat F2 mati (Flock hanya menerima posisi kapal ketika A->D menyala, jadi metriknya sendiri menjadi inf).
+NAMA_ATURAN = ("kohesi", "separasi", "alignment")
+
+
+def tambahan_hud_d(kawanan, kapal):
+    """Jarak (m) pusat kapal ke wyvern terdekat, dan status tiga aturan (tombol 1 2 3)."""
+    d = kawanan.get_export_state()["pos"] - kapal.get_export_state()["pos"]
+    return {"min_ship_dist": float(np.min(np.linalg.norm(d, axis=1))), "aturan": tuple(kawanan.on)}
+
+
+# [AI] Claude (2026-12-07): jam simulasi di baris bawah (0 setelah R, berhenti saat jeda).
+def teks_status(inter, kencang, paused, rekam=False, t=0.0):
+    """Baris bawah: waktu simulasi, F1-F3, angin, jeda, rekam CSV."""
     f = "   ".join(f"{k} {nama} {'on' if inter[nama] else 'off'}" for k, nama in TOMBOL_F.items())
     angin = f"kencang {ANGIN_KENCANG:.0f} m/s" if kencang else f"normal {ANGIN_NORMAL:.0f} m/s"
-    return (f"{f}   |   angin (W) {angin}" + ("   |   JEDA (P)" if paused else "")
+    return (f"t {t:.1f} s   |   {f}   |   angin (W) {angin}" + ("   |   JEDA (P)" if paused else "")
             + ("   |   REKAM CSV (L)" if rekam else ""))
 
 
@@ -384,8 +404,10 @@ def main():
             rl.end_mode_3d()
             mA, mC = kapal.get_metrics(), bendera.get_metrics()
             mD = kawanan.get_metrics() if kawanan is not None else None
+            if mD is not None:
+                mD.update(tambahan_hud_d(kawanan, kapal))      # [AI] Claude (2026-12-07)
             pencatat.catat(t, rl.get_fps(), mA, mC, mD)
-            gambar_hud(isi_hud(mA, mC, mD, kapal.t_lap), teks_status(inter, kencang, paused, pencatat.aktif))
+            gambar_hud(isi_hud(mA, mC, mD, kapal.t_lap), teks_status(inter, kencang, paused, pencatat.aktif, t))
             if bantuan:
                 gambar_bantuan()
             rl.end_drawing()
