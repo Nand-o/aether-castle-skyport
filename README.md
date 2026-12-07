@@ -46,7 +46,7 @@ Setiap modul memiliki kontrol dan metrik di layar, seperti regangan kain, simpan
 
 ## Status Pengerjaan
 
-- [x] Repo, `.gitignore`, `requirements.txt`, dan kode praktikum A serta C di `reference/dosen/`
+- [x] Repo, `.gitignore`, `requirements.txt`, dan kode praktikum A, C, dan D di `reference/dosen/`
 - [x] Modul A mempunyai inti gerak kapal, rute tertutup 3D, arc-length, ease, keluaran keadaan kapal, dan respons terhadap masukan jumlah boid di depan.
 - [x] Modul C mempunyai harness mandiri dengan kapal tiruan, kontrol, dan HUD. `F1` menyalakan atau mematikan pengaruh kapal tiruan pada kain.
 - [x] Viewer `world_scene.py` memuat lingkungan statis C14, dengan kamera orbit dan mode pembanding primitif W3.
@@ -216,7 +216,7 @@ aether-castle-skyport/
 
 ## Atribusi Kode
 
-Salinan kode praktikum A dan C ada di [`reference/dosen/`](reference/dosen/). Salinan utuh `boids_p18.py` dari Med Irzal (Pertemuan 18) ada pada commit awal Modul D, `41c72a0` (`git show 41c72a0:mod_d_boids.py`). Label pada kode menunjukkan sumber per bagian.
+Salinan kode praktikum A, C, dan D ada di [`reference/dosen/`](reference/dosen/), termasuk `boids_p18.py` dari Med Irzal (Pertemuan 18) yang isinya sama dengan commit awal Modul D, `41c72a0`. Label pada kode menunjukkan sumber per bagian.
 
 | Label | Arti |
 | :--- | :--- |
@@ -237,8 +237,10 @@ Salinan kode praktikum A dan C ada di [`reference/dosen/`](reference/dosen/). Sa
 | `main.py`: `langkah`, `potong_dt`, `impor_opsional`, `cek_tanpa_jendela` | Pola loop dosen + prototipe AI (Claude) `[DOSEN]` + `[AI]` | Faris (adaptasi): urutan A → D → C, F1–F3, `dt` dipotong ke 1/30 s, serta Modul D dan world yang opsional. |
 | `main.py`: `KameraCadangan`, HUD, bantuan, `PencatatCSV` | Kamera orbit dosen + prototipe AI (Claude) `[DOSEN]` + `[AI]` | Faris (adaptasi): panel HUD per modul, layar `H`, dan CSV 9 kolom (brief §7.5) dengan kolom Modul D kosong sebelum modul itu ada. |
 | `main.py`: `buat_modul`, pemakaiannya di `cek_tanpa_jendela` dan `main`, `FPS_TARGET` serta jadwal frame | Codex `[AI]` | PJ Nando. Landmark disalurkan saat mulai, reset dan cek tanpa jendela. Timer Python menjadwalkan frame pada target 60 FPS. |
-| `main.py`: teks mode pegas di `isi_hud`, `tambahan_hud_d`, jam simulasi di `teks_status` | Claude `[AI]` | Diterapkan Nando. Teks mode pegas diperbaiki, jarak ke kapal tetap terbaca saat F2 mati, serta status aturan 1–3 dan jam simulasi tampil di layar. |
+| `main.py`: teks mode pegas dan baris tambahan A serta C di `isi_hud`, `tambahan_hud_d`, jam simulasi di `teks_status` | Claude `[AI]` | Diterapkan Nando. Teks mode pegas diperbaiki, jarak ke kapal tetap terbaca saat F2 mati, serta parameter t, jarak s, panjang rute, jumlah partikel dan constraint, status aturan 1–3, dan jam simulasi tampil di layar. |
+| `mod_d_boids.py`: kunci `aturan` di `get_metrics` | Claude `[AI]` | Diterapkan Nando atas saran review Faris: status tombol 1–3 dilaporkan oleh `Flock` sendiri. |
 | `mod_c_cloth.py` | `cloth_p16.py`, bantuan AI pada blok berlabel | Bendera 14 × 20, angin kapal, substep dan iterasi Verlet, serta render dua sisi. |
+| `mod_c_cloth.py`: `wind_ship` | Rumus dari prototipe tim, `angin_kapal` `[KAMI]`; kode diketik dengan bantuan AI (Claude) `[AI]` | Nando: interaksi A→C, angin tambahan per segitiga di sekitar bendera. |
 | `mod_d_boids.py`: `limit`, `steer_to`, `neighbors`, `rules_numpy`, `polarization`, `nearest_dist` | Med Irzal, `boids_p18.py` `[DOSEN]` | Fungsi asli dipakai pada array (N, 3). |
 | `mod_d_boids.py`: parameter, `wall_force`, `flee`, `step`, `spawn`, `Flock` | `boids_p18.py` `[DOSEN]` dan adaptasi oleh Codex `[AI]` | PJ Nando. Batas ruang terbang 3D, Euler semi-implisit dengan batas laju, penghindaran proxy dan kapal, hitungan kerucut F3, ekspor state dan metrik. |
 | `mod_d_boids.py`: `v3`, `titik_wyvern`, `draw_boid`, kamera, fixture, `kapal_tiruan`, HUD, bantuan, `main` | Pola harness P18, orbit dari P16, dan implementasi Codex `[AI]` | PJ Nando. Uji mandiri dengan proxy menara dan kapal tiruan. NumPy menghitung orientasi dan titik segitiga untuk kawanan sekaligus. |
@@ -252,7 +254,7 @@ Salinan kode praktikum A dan C ada di [`reference/dosen/`](reference/dosen/). Sa
 - Reynolds, C. W. (1987). Flocks, herds and schools: A distributed behavioral model. *SIGGRAPH '87*.
 - Provot, X. (1995). Deformation constraints in a mass-spring model to describe rigid cloth behavior. *Graphics Interface '95*.
 - Jakobsen, T. (2001). Advanced character physics. *GDC*.
-- Kode praktikum Animasi Komputer (Med Irzal) di repo meliputi `catmull_rom_p7.py`, `spring_mass_p15.py`, `cloth_p16.py`, dan `particles_p17.py`. Modul D mengadaptasi `boids_p18.py` dari Pertemuan 18.
+- Kode praktikum Animasi Komputer (Med Irzal) di repo meliputi `catmull_rom_p7.py`, `spring_mass_p15.py`, `cloth_p16.py`, `particles_p17.py`, dan `boids_p18.py`. Modul D mengadaptasi `boids_p18.py` dari Pertemuan 18.
 
 ## Kontribusi
 

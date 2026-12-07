@@ -112,7 +112,7 @@ def v3(p):
 
 # [DOSEN] -> [AI] cloth_p16.py main(): the lecturer's orbit camera (cam_ang changed by left/right, position on a
 #      circle around the target) moved into a class so main.py can own one camera object; target, radius and
-#      height changed for the island. Claude, 2026-11-23; reviewed by Nando: pending
+#      height changed for the island. Claude, 2026-11-23; reviewed by Nando: 2026-12-07
 # Codex (2026-11-26): pakai dt agar laju orbit tetap saat FPS berubah.
 class Kamera:
     def __init__(self):
