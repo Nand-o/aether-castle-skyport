@@ -211,8 +211,8 @@ aether-castle-skyport/
 
 | Anggota | GitHub | Bagian yang dikerjakan | PJ demo dan tanya jawab |
 | :--- | :--- | :--- | :--- |
-| Nando | [@Nand-o](https://github.com/Nand-o) | Modul C, world, Modul D, integrasi proxy world ke kawanan, serta finalisasi laporan, slide, dan video | Modul C dan D |
-| Faris | [@farismlna](https://github.com/farismlna) | Modul A dan integrasi awal `main.py` | Modul A |
+| Nando | [@Nand-o](https://github.com/Nand-o) | Modul C, world, Modul D, perbaikan `main.py` (landmark world ke kawanan, jadwal frame, teks HUD), serta finalisasi README, laporan, slide, dan video | Modul C dan D |
+| Faris | [@farismlna](https://github.com/farismlna) | Modul A, `main.py` (game loop, F1–F3, HUD, CSV), README dan tabel atribusi | Modul A |
 | Abdul | [@abdlhkm404](https://github.com/abdlhkm404) | Anggota kelompok. Modul D dialihkan ke Nando. | — |
 
 ## Atribusi Kode
