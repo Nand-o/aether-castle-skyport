@@ -1,4 +1,4 @@
-# [DOSEN] -> [AI] cloth_p16.py docstring, rewritten for the banner (C1-C5). Claude, 2026-11-23; reviewed by Nando: pending
+# [DOSEN] -> [AI] cloth_p16.py docstring, rewritten for the banner (C1-C5). Claude, 2026-11-23; reviewed by Nando: 2026-12-07
 """
 Modul C - Bendera raksasa di menara utara (Aether Castle Skyport). PJ: Nando.
 Dasar: cloth_p16.py (Pertemuan 16, kode dosen): pegas-massa (P15) dan Verlet + constraint jarak (Jakobsen).
@@ -24,20 +24,20 @@ SUBSTEPS = 8
 DT = 1.0 / 60.0 / SUBSTEPS
 
 # [AI] Claude, 2026-11-22: banner size and position (brief §5.2, §4.4), replacing the lecturer's square
-#      N x N curtain; reviewed by Nando: pending
+#      N x N curtain; reviewed by Nando: 2026-12-07
 NR, NC = 14, 20                          # particles down the pole x out from the pole; range 5..20 x 8..30 (more = slower)
 CELL = 0.5                               # m, rest length of one structural edge -> banner 9.5 x 6.5 m; range 0.3..0.8 (◇)
 TIANG = np.array([0.0, 37.5, -16.0])     # m, top of the flagpole (brief §4.4 ◇); must match world_scene.py
 MASS = 0.1                               # kg per particle (lecturer: 1 kg spread over the whole cloth); 280 x 0.1 = 28 kg
-# [AI] Claude, 2026-11-22: Verlet stepping (brief §5.2, bonus §12); reviewed by Nando: pending
+# [AI] Claude, 2026-11-22: Verlet stepping (brief §5.2, bonus §12); reviewed by Nando: 2026-12-07
 SUBSTEPS_VERLET = 4                      # Verlet steps per frame, each dt/4; range 1..8 (lecturer: 1)
 ITERS_VERLET = 2                         # Gauss-Seidel passes per step; range 1..20, keys + / - (lecturer: 12)
 MODE_AWAL = "verlet"                     # method at start: "verlet" or "pegas", key M (lecturer started in "pegas")
-# [AI] Claude, 2026-11-23: ship wake for interaction A->C (brief §5.2, §6); reviewed by Nando: pending
+# [AI] Claude, 2026-11-23: ship wake for interaction A->C (brief §5.2, §6); reviewed by Nando: 2026-12-07
 R_KAPAL = 25.0                           # m, distance at which the ship's wake fades to zero; range 10..40
 GAIN_KAPAL = 2.0                         # wake strength: wind = GAIN x ship velocity at the ship; range 0..4 (0 = off)
 # [DOSEN] -> [AI] cloth_p16.py K: the lecturer's ratio 15 : 3.75 : 1 kept, values raised for 0.1-kg particles
-#      (brief §5.2). Used by spring mode only. Claude, 2026-11-22; reviewed by Nando: pending
+#      (brief §5.2). Used by spring mode only. Claude, 2026-11-22; reviewed by Nando: 2026-12-07
 K = {"struktural": 6000.0, "geser": 1500.0, "lentur": 400.0}   # N/m; brief §10: 1500 = rubbery, 20000 blew up
 # [DOSEN] cloth_p16.py: spring damping, air drag and wind coefficient, unchanged
 C_SPRING, C_AIR, C_WIND = 0.02, 0.01, 1.2
@@ -47,14 +47,14 @@ BALL_C, BALL_R = np.array([0.0, 0.6, 0.0]), 0.55
 
 # ---------- Membangun grid kain ----------
 # [DOSEN] -> [AI] cloth_p16.py idx: row-major index; the row length nc is now an argument (default NC)
-#      so a second, smaller banner can use it too. Claude, 2026-11-22; reviewed by Nando: pending
+#      so a second, smaller banner can use it too. Claude, 2026-11-22; reviewed by Nando: 2026-12-07
 def idx(r, q, nc=NC):
     return r * nc + q
 
 # [DOSEN] -> [AI] cloth_p16.py build_cloth: one nr x nc banner hanging from `tiang` with the whole column 0 pinned
 #      (Latihan 2 P16, flag on a pole). Size and position are arguments so the Tier 2 pennant can reuse it.
 #      The spring list and the 12-group formula are the lecturer's; only the loop bounds changed.
-#      Claude, 2026-11-22; reviewed by Nando: pending
+#      Claude, 2026-11-22; reviewed by Nando: 2026-12-07
 def build_cloth(nr=NR, nc=NC, cell=CELL, tiang=TIANG):
     tiang = np.asarray(tiang, dtype=float)
     P = np.zeros((nr * nc, 3))
@@ -186,7 +186,7 @@ def wind_at(t):
 
 # ---------- Interaksi A -> C ----------
 # [AI] Claude, 2026-11-23: wind_ship, typed in from brief §5.2 (formula from Faris's prototype `angin_kapal`,
-#      [KAMI]); named like the lecturer's wind_forces. reviewed by Nando: pending
+#      [KAMI]); named like the lecturer's wind_forces. reviewed by Nando: 2026-12-07
 def wind_ship(c, kapal, R=R_KAPAL, gain=GAIN_KAPAL):
     """Extra wind (T, 3) on every triangle from the passing ship: gain * f(d) * ship velocity,
     with f = (1 - (d/R)^2)^2 -> 1 at the ship, falls smoothly to 0 at distance R (and stays 0 beyond)."""
@@ -203,13 +203,13 @@ def v3(p):
 
 # ---------- Kelas modul (antarmuka tim, brief §7.2) ----------
 # [DOSEN] -> [AI] cloth_p16.py: the lecturer's two banner colours, now created once instead of for every quad
-#      every frame (C5). Claude, 2026-11-23; reviewed by Nando: pending
+#      every frame (C5). Claude, 2026-11-23; reviewed by Nando: 2026-12-07
 WARNA_A = rl.Color(242, 140, 40, 255)    # orange
 WARNA_B = rl.Color(20, 33, 61, 255)      # dark blue
 
 # [AI] Claude, 2026-11-22: Module C class with the team interface. It only wraps the lecturer's functions
 #      above (the physics itself is unchanged) and adds the shared dt and substeps x iterations.
-#      reviewed by Nando: pending
+#      reviewed by Nando: 2026-12-07
 class Banner:
     def __init__(self, NR=NR, NC=NC, TIANG=TIANG, CELL=CELL):
         self.NR, self.NC, self.CELL = NR, NC, CELL
@@ -287,7 +287,7 @@ class Banner:
         opposite windings. raylib collects triangles in a batch and sends them to the GPU later, so the batch is
         flushed before culling goes off (earlier objects keep culling) and again before it comes back on (the
         banner is really drawn while culling is off). Without these flushes the setting does not apply to the banner.
-        Claude, 2026-11-23; reviewed by Nando: pending"""
+        Claude, 2026-11-23; reviewed by Nando: 2026-12-07"""
         P, nc = self.c["pos"], self.NC
         V = [v3(p) for p in P]                       # one Vector3 per particle, reused by up to 6 triangles
         rl.rl_draw_render_batch_active()             # flush 1: everything drawn so far, still with culling on
@@ -321,7 +321,7 @@ class Banner:
 
 # ---------- Program mandiri (Tahap 2) ----------
 # [AI] Claude, 2026-11-23: window size, HUD and H overlay of the standalone harness (brief §5.2 HUD list, §7.5).
-#      In the full program main.py draws its own HUD from get_metrics(). reviewed by Nando: pending
+#      In the full program main.py draws its own HUD from get_metrics(). reviewed by Nando: 2026-12-07
 LEBAR, TINGGI = 1280, 720                # window size in pixels (assignment target: 60 FPS at 1280 x 720)
 BANTUAN = [                              # (key, what it does) for the H overlay
     ("M", "ganti metode: Verlet-constraint / pegas-massa"),
@@ -370,7 +370,7 @@ def gambar_bantuan():
 
 # [AI] Claude, 2026-11-23: mock ship for testing A->C without Module A (brief §5.2 "Done when").
 #      It flies back and forth on the real north-pass line (WP3 -> WP5, about 14 m from the pole) and exports
-#      pos and vel exactly like Module A will: vel = (new_pos - old_pos) / dt. reviewed by Nando: pending
+#      pos and vel exactly like Module A will: vel = (new_pos - old_pos) / dt. reviewed by Nando: 2026-12-07
 KAPAL_A = np.array([40.0, 34.0, -30.0])     # m, one end of the pass
 KAPAL_B = np.array([-40.0, 34.0, -30.0])    # m, other end of the pass
 KAPAL_V = 6.0                               # m/s, mock ship speed (route average, brief §5.1)
@@ -384,7 +384,7 @@ def kapal_tiruan(t):
 
 # [DOSEN] -> [AI] cloth_p16.py main() as the standalone harness: it now plays the role of main.py (one shared dt,
 #      the wind with W = strong, F1 = A->C on/off with the mock ship, camera, pause, reset, HUD, H overlay)
-#      and calls the Banner class. Claude, 2026-11-22 (C2), 2026-11-23 (C3, C4); reviewed by Nando: pending
+#      and calls the Banner class. Claude, 2026-11-22 (C2), 2026-11-23 (C3, C4); reviewed by Nando: 2026-12-07
 def main():
     bendera = Banner()
     kencang, paused, bantuan, t, cam_ang = False, False, False, 0.0, 0.6
