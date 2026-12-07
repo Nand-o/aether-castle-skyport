@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![raylib](https://img.shields.io/badge/raylib%20%28pyray%29-6.0.1-black)
 ![NumPy](https://img.shields.io/badge/NumPy-2.3.5-013243?logo=numpy&logoColor=white)
-![Status](https://img.shields.io/badge/status-in%20progress-orange)
+![Status](https://img.shields.io/badge/status-final-brightgreen)
 
 Diorama interaktif 3D sebuah pulau melayang dengan kastil, dermaga kapal langit, bendera raksasa, dan kawanan wyvern. Proyek akhir mata kuliah **Animasi Komputer** (Semester 5, dosen Med Irzal). Dikembangkan dengan **Python, raylib (`pyray`), dan NumPy**. Algoritma animasi dan simulasi diimplementasikan di Python tanpa mesin fisika eksternal.
 
@@ -54,8 +54,9 @@ Setiap modul memiliki kontrol dan metrik di layar, seperti regangan kain, simpan
 - [x] Modul D berjalan mandiri dengan kontrol P18, bola kapal tiruan, proxy menara dan HUD.
 - [x] `main.py` menghubungkan A→C dan A↔D dengan satu `dt`, bantuan `H`, rekam CSV `L`, dan sakelar `F1`–`F3`.
 - [x] Pengukuran kinerja aplikasi gabungan dengan C14 pada HP Victus 15.
-- [ ] Review integrasi dan latihan Q&A, laporan akhir, video, dan slide.
-- [ ] Bendera kecil di dermaga sebagai tambahan Tier 2.
+- [x] Laporan akhir, video demo, dan slide.
+- [ ] Review integrasi dan latihan Q&A.
+- [ ] Bendera kecil di dermaga (tambahan Tier 2) tidak dikerjakan pada versi pengumpulan.
 
 ## World Statis dan Cakupan GLB
 
@@ -210,8 +211,8 @@ aether-castle-skyport/
 
 | Anggota | GitHub | Bagian yang dikerjakan | PJ demo dan tanya jawab |
 | :--- | :--- | :--- | :--- |
-| Nando | [@Nand-o](https://github.com/Nand-o) | Modul C, world, Modul D, dan integrasi proxy world ke kawanan | Modul C dan D |
-| Faris | [@farismlna](https://github.com/farismlna) | Modul A, integrasi awal `main.py`, dan koordinasi finalisasi, laporan, serta persiapan demo | Modul A |
+| Nando | [@Nand-o](https://github.com/Nand-o) | Modul C, world, Modul D, perbaikan `main.py` (landmark world ke kawanan, jadwal frame, teks HUD), serta finalisasi README, laporan, slide, dan video | Modul C dan D |
+| Faris | [@farismlna](https://github.com/farismlna) | Modul A, `main.py` (game loop, F1–F3, HUD, CSV), README dan tabel atribusi | Modul A |
 | Abdul | [@abdlhkm404](https://github.com/abdlhkm404) | Anggota kelompok. Modul D dialihkan ke Nando. | — |
 
 ## Atribusi Kode
