@@ -1,4 +1,4 @@
-# [AI] Codex, 2026-12-05: dokumentasi modul 3D. Review Nando: pending.
+# [AI] Codex, 2026-12-05: dokumentasi modul 3D. Review Nando: 2026-12-07.
 """Kawanan wyvern 3D, berdasarkan boids_p18.py (Med Irzal, Pertemuan 18).
 
 P dan V berbentuk (N, 3), +Y ke atas. Integrator Euler semi-implisit P14:
@@ -258,7 +258,9 @@ class Flock:
         phi = polarization(self.V[bergerak]) * n_bergerak / len(self.V) if n_bergerak else 0.0
         return {"polarization": min(1.0, phi), "nn_dist": nearest_dist(self.P),
                 "n_boids": len(self.P), "min_ship_dist": self.min_ship_dist,
-                "resets": self.resets, "step_ms": self.step_ms}
+                "resets": self.resets, "step_ms": self.step_ms,
+                # [AI] Claude (2026-12-07): status tombol 1 2 3 (kohesi, separasi, alignment) untuk HUD.
+                "aturan": tuple(self.on)}
 
     # [AI] Codex, 2026-12-05: gambar dua sisi dengan flush seperti Modul C.
     def render_3d(self):

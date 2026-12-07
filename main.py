@@ -257,7 +257,9 @@ def buat_modul():
 # [AI] isi HUD dari get_metrics() tiap modul (brief §5, §7.5): satu panel per modul, status F1-F3 di bawah.
 #      Teksnya dibuat terpisah dari kode gambar, supaya bisa dites tanpa jendela.
 # [AI] Claude (2026-12-07): mode pegas menampilkan langkahnya sendiri (substep x iterasi hanya milik Verlet),
-#      dan panel D menampilkan status aturan 1 2 3 dari tambahan_hud_d().
+#      dan panel D menampilkan status aturan 1 2 3 dari Flock.get_metrics().
+# [AI] Claude (2026-12-07): daftar HUD brief §5.1 dan §5.2 dilengkapi: parameter t, jarak s (0..1 per putaran),
+#      panjang rute (A), serta jumlah partikel dan constraint aktif (C; B mematikan constraint lentur).
 def isi_hud(mA, mC, mD, t_lap):
     """[(judul, [baris, ...]), ...] untuk tiga panel modul. mD = None bila Modul D belum ada."""
     if mC["mode"] == "verlet":
@@ -268,9 +270,11 @@ def isi_hud(mA, mC, mD, t_lap):
         f"mode (T): {'arc-length' if mA['mode_arc'] else 't seragam'}   ease (E): {'on' if mA['ease'] else 'off'}",
         f"kecepatan {mA['ship_speed']:.2f} m/s   simpangan {mA['speed_sigma']:.1f} %",
         f"putaran ([ ]) {t_lap:.1f} s   boid di depan {mA['boids_ahead']}   skala {mA['speed_scale']:.2f}",
+        f"parameter t {mA['t']:.2f}   jarak s {mA['s']:.3f}   rute {mA['path_length']:.1f} m",
         f"update {mA['step_ms']:.2f} ms"]),
         ("Modul C - bendera", [
         f"metode (M): {mC['mode']}   {metode}",
+        f"{mC['partikel']} partikel   {mC['constraint']} constraint",
         f"regang rata-rata {100 * mC['stretch_mean']:.2f} %   maks {100 * mC['stretch_max']:.1f} %",
         f"angin kapal {mC['ship_wind_at_banner']:.2f} m/s   ujung {mC['tip_speed']:.2f} m/s",
         f"lentur (B): {'on' if mC['bending'] else 'off'}   reset {mC['resets']}   update {mC['step_ms']:.2f} ms"])]
@@ -286,15 +290,15 @@ def isi_hud(mA, mC, mD, t_lap):
     return panel
 
 
-# [AI] Claude (2026-12-07): dua isian panel D yang disusun di main.py. Jarak diukur di sini supaya tetap ada
+# [AI] Claude (2026-12-07): satu isian panel D yang disusun di main.py. Jarak diukur di sini supaya tetap ada
 #      saat F2 mati (Flock hanya menerima posisi kapal ketika A->D menyala, jadi metriknya sendiri menjadi inf).
 NAMA_ATURAN = ("kohesi", "separasi", "alignment")
 
 
 def tambahan_hud_d(kawanan, kapal):
-    """Jarak (m) pusat kapal ke wyvern terdekat, dan status tiga aturan (tombol 1 2 3)."""
+    """Jarak (m) pusat kapal ke wyvern terdekat. Menimpa metrik Flock yang bernilai inf saat F2 mati."""
     d = kawanan.get_export_state()["pos"] - kapal.get_export_state()["pos"]
-    return {"min_ship_dist": float(np.min(np.linalg.norm(d, axis=1))), "aturan": tuple(kawanan.on)}
+    return {"min_ship_dist": float(np.min(np.linalg.norm(d, axis=1)))}
 
 
 # [AI] Claude (2026-12-07): jam simulasi di baris bawah (0 setelah R, berhenti saat jeda).
