@@ -18,7 +18,7 @@ import time
 import numpy as np
 import pyray as rl
 
-from mod_a_skyship import Skyship
+from mod_a_skyship import Skyship, muat_model_kapal
 from mod_c_cloth import Banner, DT as DT_PEGAS    # [AI] Claude (2026-12-07): langkah terbesar mode pegas, untuk HUD
 
 
@@ -230,10 +230,11 @@ def gambar_dunia(model):
         rl.draw_grid(16, 5.0)                         # 80 x 80 m, sedikit lebih lebar dari pulau (r 32 m)
 
 
-def gambar_modul(kapal, bendera, kawanan):
-    """Semua modul di dalam mode 3D. Rute kapal digambar tipis supaya arc-length (penanda berjarak sama) terlihat."""
+def gambar_modul(kapal, bendera, kawanan, model_kapal=None):
+    """Semua modul di dalam mode 3D. Rute kapal digambar tipis supaya arc-length (penanda berjarak sama) terlihat.
+    model_kapal: GLB kapal; None = kapal bentuk dasar."""
     kapal.render_rute()
-    kapal.render_3d()
+    kapal.render_3d(model_kapal)
     if kawanan is not None:
         kawanan.render_3d()
     bendera.render_3d()
@@ -362,6 +363,7 @@ def main():
     # [AI] Codex (2026-12-05): pakai timer Python untuk mengatur interval frame.
     rl.set_target_fps(0)
     kamera, model = muat_dunia()
+    model_kapal = muat_model_kapal()               # GLB kapal, dimuat sekali dan tetap dipakai setelah R
     kapal, bendera, kawanan = buat_modul()
     inter, kencang, paused, bantuan, t = interaksi_awal(), False, False, False, 0.0
     pencatat = PencatatCSV()
@@ -404,7 +406,7 @@ def main():
             gambar_latar(model)
             rl.begin_mode_3d(kamera.cam)
             gambar_dunia(model)
-            gambar_modul(kapal, bendera, kawanan)
+            gambar_modul(kapal, bendera, kawanan, model_kapal)
             rl.end_mode_3d()
             mA, mC = kapal.get_metrics(), bendera.get_metrics()
             mD = kawanan.get_metrics() if kawanan is not None else None
@@ -428,6 +430,8 @@ def main():
         pencatat.berhenti()
         if model is not None:
             rl.unload_model(model)
+        if model_kapal is not None:
+            rl.unload_model(model_kapal)
         rl.close_window()
 
 

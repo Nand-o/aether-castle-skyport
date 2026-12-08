@@ -8,8 +8,9 @@ Rujukan: Parent, R. (2012). Computer Animation: Algorithms and Techniques, Bab 3
 Integrator: kinematik (tau maju dt / t_lap, posisi dihitung langsung dari kurva).
 
 Urutan per frame:  waktu tau -> ease -> jarak s -> tabel arc-length -> parameter t -> posisi dan arah.
-Antarmuka untuk main.py:  Skyship.update(dt, n_boid_depan), handle_input(), render_3d(), render_rute(),
+Antarmuka untuk main.py:  Skyship.update(dt, n_boid_depan), handle_input(), render_3d(model), render_rute(),
                           get_metrics(), get_export_state() -> {"pos", "vel", "forward", "radius"}.
+                          muat_model_kapal() -> model GLB (assets/hero_skyship.glb) atau None.
 
 Jalankan:  pip install -r requirements.txt   lalu   python mod_a_skyship.py
 Tombol:    T arc-length <-> t seragam, E ease on/off, [ ] waktu putaran, N (tahan) kawanan tiruan,
@@ -17,6 +18,7 @@ Tombol:    T arc-length <-> t seragam, E ease on/off, [ ] waktu putaran, N (taha
 """
 import time
 from collections import deque
+from pathlib import Path
 
 import numpy as np
 import pyray as rl
@@ -125,7 +127,7 @@ def balik_ease(s):
 def v3(p):
     return rl.Vector3(float(p[0]), float(p[1]), float(p[2]))
 
-# [AI] warna dan segitiga dua sisi untuk kapal (bentuk dasar raylib saja, tanpa model 3D)
+# [AI] warna dan segitiga dua sisi untuk kapal bentuk dasar raylib (cadangan bila GLB kapal tidak ada)
 WARNA_LAMBUNG = rl.Color(146, 104, 66, 255)    # kayu, sama dengan dermaga di world_scene.py
 WARNA_SAYAP = rl.Color(232, 222, 196, 255)     # kain layar
 WARNA_SIRIP = rl.Color(150, 58, 44, 255)       # merah atap kastil
@@ -135,6 +137,31 @@ def segitiga_dua_sisi(a, b, c, warna):
     """raylib hanya menggambar sisi depan segitiga, jadi digambar dua kali dengan urutan titik dibalik."""
     rl.draw_triangle_3d(v3(a), v3(b), v3(c), warna)
     rl.draw_triangle_3d(v3(a), v3(c), v3(b), warna)
+
+# [AI] model GLB kapal (C15, dari Blender): hanya mengganti tampilan. Posisi dan arah tetap dihitung dari kurva.
+#      Model: pivot di pusat kapal, haluan ke -Z, atas +Y, sayap sepanjang X (±3,5 m), semua titik < RADIUS_KAPAL.
+ASET_KAPAL = Path(__file__).resolve().parent / "assets" / "hero_skyship.glb"
+
+def muat_model_kapal():
+    """Model GLB kapal, atau None bila file hilang/rusak (kapal lalu digambar dengan bentuk dasar).
+    Panggil sekali sesudah init_window(), dan unload_model() sebelum close_window()."""
+    if not ASET_KAPAL.is_file():
+        print("GLB kapal tidak ditemukan, kapal digambar dengan bentuk dasar:", ASET_KAPAL)
+        return None
+    model = rl.load_model(str(ASET_KAPAL))
+    if not rl.is_model_valid(model):
+        rl.unload_model(model)
+        print("GLB kapal gagal dimuat, kapal digambar dengan bentuk dasar:", ASET_KAPAL)
+        return None
+    return model
+
+def matriks_kapal(p, f, r, u):
+    """Matriks model: sumbu X model -> kanan, Y -> atas, Z -> belakang (-maju), lalu digeser ke posisi kapal.
+    rl.Matrix diisi per baris (m0 m4 m8 m12, m1 m5 ...), jadi tiap kolom berisi satu sumbu kapal."""
+    return rl.Matrix(r[0], u[0], -f[0], p[0],
+                     r[1], u[1], -f[1], p[1],
+                     r[2], u[2], -f[2], p[2],
+                     0.0, 0.0, 0.0, 1.0)
 
 # [AI] kapal mengikuti pola game loop P7: waktu tau (0..1) -> parameter t -> posisi di jalur
 class Skyship:
@@ -249,10 +276,15 @@ class Skyship:
                 "radius": RADIUS_KAPAL}
 
     # ---------- gambar (dipanggil di antara begin_mode_3d dan end_mode_3d) ----------
-    def render_3d(self):
-        """Lambung sepanjang forward, sayap sepanjang right, sirip ke arah up: arah hadap dan
-        kemiringan kapal langsung terbaca. Ujung sayap = RADIUS_KAPAL (4,5 m) dari pusat."""
+    def render_3d(self, model=None):
+        """model: GLB dari muat_model_kapal(), diputar dan digeser dengan sumbu kapal yang sama.
+        Tanpa model: lambung sepanjang forward, sayap sepanjang right, sirip ke arah up, sehingga arah hadap
+        dan kemiringan kapal langsung terbaca. Ujung sayap = RADIUS_KAPAL (4,5 m) dari pusat."""
         p, f, r, u = self.pos, self.forward, self.right, self.up
+        if model is not None:
+            model.transform = matriks_kapal(p, f, r, u)
+            rl.draw_model(model, rl.Vector3(0.0, 0.0, 0.0), 1.0, rl.WHITE)
+            return
         rl.draw_cylinder_ex(v3(p - 4.0 * f), v3(p + 4.0 * f), 1.5, 0.6, 12, WARNA_LAMBUNG)   # buritan -> haluan
         for sisi in (1.0, -1.0):                                                          # sayap kanan, kiri
             segitiga_dua_sisi(p + 1.0 * f + sisi * r, p - 2.0 * f + sisi * r,
@@ -322,6 +354,7 @@ def main():
     sudut, paused, bantuan = 0.6, False, False
     rl.init_window(LEBAR, TINGGI, "Modul A - kapal langit (standalone)")
     rl.set_target_fps(60)
+    model = muat_model_kapal()                      # sesudah init_window: GLB butuh konteks grafis
     cam = rl.Camera3D(v3(KAMERA_TARGET), v3(KAMERA_TARGET), rl.Vector3(0, 1, 0), 45.0, rl.CAMERA_PERSPECTIVE)
     while not rl.window_should_close():
         dt = min(rl.get_frame_time(), 1 / 30)       # satu dt untuk semua, dibatasi 1/30 s seperti main.py
@@ -341,7 +374,7 @@ def main():
         rl.begin_mode_3d(cam)
         gambar_pulau()
         kapal.render_rute()
-        kapal.render_3d()
+        kapal.render_3d(model)
         if n_boid:
             gambar_kawanan_tiruan(kapal)
         rl.end_mode_3d()
@@ -349,6 +382,8 @@ def main():
         if bantuan:
             gambar_bantuan()
         rl.end_drawing()
+    if model is not None:
+        rl.unload_model(model)
     rl.close_window()
 
 if __name__ == "__main__":
