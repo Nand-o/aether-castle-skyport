@@ -18,6 +18,8 @@ GEMINI.md
 .continue/
 .aider*
 .github/copilot-instructions.md
+# knowledge graph built by graphify (local tool output)
+graphify-out/
 
 # --- Python -----------------------------------------------------------------
 __pycache__/

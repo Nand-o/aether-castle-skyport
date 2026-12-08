@@ -123,6 +123,20 @@ Pada commit `43f1d66`, dua pengukuran aplikasi gabungan di HP Victus 15 (Core i5
 
 Uji lintasan A dan D selama 300 detik simulasi dengan seed 1 dan `dt = 1/60` s memberi jarak bebas minimum **5,16 m** antara pusat boid dan batas radius kapal 4,5 m saat F2 dan F3 aktif. Saat F3 dimatikan untuk membandingkan F2 pada lintasan kapal yang sama, jarak bebas minimum adalah **−1,80 m** dengan F2 aktif dan **−3,46 m** dengan F2 mati. Nilai negatif berarti pusat boid masuk ke dalam radius uji kapal. F2 memberi gaya penghindaran, sehingga masih ada kemungkinan tumpang tindih saat kapal melaju tanpa perlambatan F3.
 
+Tabel A/B berikut (brief §6.3) diukur pada commit `6836ff9` tanpa jendela, memakai `langkah()` dan `buat_modul()` dari `main.py` selama 120 detik simulasi dengan `dt = 1/60` s, seed bawaan `Flock`, dan angin normal. Setiap kolom dimulai dari kondisi awal yang sama. Jarak diukur dari pusat kapal ke pusat wyvern terdekat, sama dengan `tambahan_hud_d`.
+
+| Ukuran | Semua ON | Semua OFF | F1 off | F2 off | F3 off |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Jarak wyvern terdekat ke pusat kapal | 16,35 m | 1,04 m | 16,35 m | 0,51 m | 8,13 m |
+| Frame dengan wyvern < 4,5 m dari pusat kapal | 0 | 166 | 0 | 253 | 0 |
+| Skala laju kapal minimum (D→A) | 0,51 | 1,00 | 0,51 | 0,50 | 1,00 |
+| Angin kapal maksimum di bendera (A→C) | 8,07 m/s | 0 | 0 | 7,98 m/s | 8,03 m/s |
+| Laju ujung bendera maksimum | 3,95 m/s | 2,96 m/s | 2,96 m/s | 3,74 m/s | 4,17 m/s |
+| Polarisasi minimum (detik 10–120) | 0,19 | 0,84 | 0,19 | 0,84 | 0,36 |
+| Reset kain / kawanan | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Polarisasi dihitung mulai detik ke-10 karena arah awal wyvern masih acak dari `spawn`. Saat interaksi menyala, polarisasi turun sampai 0,19 karena kawanan terbelah oleh kapal lalu menyatu lagi (A→D). Tanpa F2 kawanan tidak menghindar, sehingga ada 253 frame dengan wyvern di dalam radius 4,5 m. Tanpa F3 kapal tidak melambat (skala tetap 1,00) dan jarak terdekat turun ke 8,13 m. F1 hanya mengubah bendera: angin kapal menjadi 0 dan laju ujung bendera turun dari 3,95 ke 2,96 m/s.
+
 ## Kontrol
 
 Tabel berikut adalah peta kontrol `main.py`. Tekan `H` di dalam program untuk melihat daftar yang sama. Tombol global dibaca oleh `main.py`, sedangkan tombol modul dibaca oleh `handle_input()` milik modul itu sendiri. Pada harness mandiri, tombol modul tetap sama.
