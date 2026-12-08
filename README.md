@@ -64,6 +64,8 @@ Viewer saat ini menampilkan lingkungan C14 yang disiapkan di Blender dan diekspo
 
 Brief v3.1 §4.2 menetapkan primitif Raylib sebagai baseline. Berdasarkan konfirmasi dosen kepada tim, aset visual GLB diizinkan untuk lingkungan statis C14 pada pengumpulan dan demo. Penilaian berfokus pada algoritma dan perhitungan animasi. Wyvern pada versi ini digambar dengan tiga segitiga Raylib yang diorientasikan dari kecepatan boid. Aplikasi memakai world primitif W3 jika GLB gagal dimuat. [Cara menjalankan viewer world](assets/README.md)
 
+Kapal memakai [GLB Hero Skyship C15](assets/hero_skyship.glb) (480 segitiga) hanya sebagai tampilan. Posisi, arah hadap, kecepatan, dan interaksi kapal tetap dihitung Modul A dari kurva Catmull-Rom. Setiap frame, sumbu kanan, atas, dan maju kapal disusun menjadi matriks model GLB. Semua titik model berada di dalam radius kapal 4,5 m, jadi interaksi dengan kawanan dan bendera tidak berubah. Jika GLB kapal gagal dimuat, kapal digambar dengan bentuk dasar Raylib seperti sebelumnya.
+
 ## Tech Stack
 
 - **Python 3.13**
@@ -212,7 +214,7 @@ Angin global sama untuk seluruh dunia, yaitu `(−S, 0, 1,5 + sin 1,3t)` m/s. Ni
 aether-castle-skyport/
 ├── main.py              # game loop bersama: satu dt, angin global, tombol, HUD, CSV (L), F1-F3
 ├── world_scene.py       # viewer lingkungan statis dan kamera orbit
-├── assets/              # GLB lingkungan dan README aset
+├── assets/              # GLB lingkungan dan kapal, serta README aset
 ├── mod_a_skyship.py     # Modul A: kapal langit
 ├── mod_c_cloth.py       # Modul C: bendera kastil
 ├── mod_d_boids.py       # Modul D: kawanan wyvern
@@ -247,6 +249,7 @@ Salinan kode praktikum A, C, dan D ada di [`reference/dosen/`](reference/dosen/)
 | `mod_a_skyship.py`: `bangun_tabel`, `t_dari_s`, `v3` | `catmull_rom_p7.py` `[DOSEN]` | Faris: `t` berjalan 0…n untuk jalur tertutup, dan `V()` dijadikan `rl.Vector3`. |
 | `mod_a_skyship.py`: `WAYPOINTS`, `_segmen`, `titik_jalur`, `tangen_jalur`, `balik_ease` | Prototipe AI (Claude) `[AI]` | Faris (adaptasi): rute 11 titik dari brief, jalur tertutup 3D, arah hadap dari turunan kurva, dan kebalikan ease lewat tabel. |
 | `mod_a_skyship.py`: kelas `Skyship` | Pola game loop P7 + prototipe AI (Claude) `[DOSEN]` + `[AI]` | Faris (adaptasi): ease ke dermaga, D→A dengan low-pass 1 s, ganti `T`/`E` tanpa loncatan, `[` `]`, metrik, ekspor, dan render kapal. |
+| `mod_a_skyship.py`: `muat_model_kapal`, `matriks_kapal`, jalur GLB di `render_3d` | Bantuan AI `[AI]` | Faris (adaptasi): GLB kapal hanya mengganti tampilan, matriks model dari sumbu kapal Modul A, dan kapal bentuk dasar sebagai cadangan. |
 | `mod_a_skyship.py`: `main()` harness | `main()` `catmull_rom_p7.py` `[DOSEN]` → `[AI]` | Faris (adaptasi): harness 3D dengan satu `dt`, kamera orbit, HUD, bantuan `H`, dan kawanan tiruan `N`. |
 | `main.py`: `angin_global` | `wind_at()` `cloth_p16.py` `[DOSEN]` → `[AI]` | Faris: denyut sin(1,3 t) dipertahankan, arah diputar ke −X, dan `W` mengganti 6 ↔ 9 m/s. |
 | `main.py`: `langkah`, `potong_dt`, `impor_opsional`, `cek_tanpa_jendela` | Pola loop dosen + prototipe AI (Claude) `[DOSEN]` + `[AI]` | Faris (adaptasi): urutan A → D → C, F1–F3, `dt` dipotong ke 1/30 s, serta Modul D dan world yang opsional. |
@@ -262,6 +265,7 @@ Salinan kode praktikum A, C, dan D ada di [`reference/dosen/`](reference/dosen/)
 | `world_scene.py` | Brief tim, contoh kamera dari `cloth_p16.py`, dan bantuan AI pada blok berlabel | Nando memilih C14 dan menetapkan GLB untuk lingkungan statis. Kode world menyediakan landmark, orbit, jalur GLB, dan pembanding W3. |
 | `world_scene.py`: `MENARA`, `SPIRE_PROXY`, konstanta proxy keep dan tiang | Landmark C14 dan revisi oleh Codex `[AI]` | PJ Nando. Proxy keep dibagi menurut tapaknya, dengan beberapa tingkat proxy untuk spire dan tiang. |
 | `assets/skyport_world.glb` | Ekspor Blender C14 dengan bantuan AI berdasarkan brief dan referensi visual tim | Geometri dan tekstur lingkungan statis. |
+| `assets/hero_skyship.glb` | Ekspor Blender C15 dengan bantuan AI berdasarkan brief dan referensi visual tim | Geometri dan tekstur kapal. Pivot di pusat kapal, haluan ke −Z, bentang sayap 7 m. |
 
 ## Rujukan
 
